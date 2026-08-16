@@ -43,7 +43,9 @@ const locked = $derived(progress ? dashboard.lockedFor(progress.gameId) : []);
     {/if}
 
     <div class={styles.identity}>
-      <h3 class={styles.name}>{player.displayName ?? player.username}</h3>
+      <!-- h2: the card sits directly under the dashboard's h1, and the ticker
+           beside it is an h2 too. h3 here skipped a level. -->
+      <h2 class={styles.name}>{player.displayName ?? player.username}</h2>
       <span class="{styles.rank} numeric">
         {#if player.rank}
           #{n(player.rank)}{#if player.totalRanked}&nbsp;/&nbsp;{n(player.totalRanked)}{/if}

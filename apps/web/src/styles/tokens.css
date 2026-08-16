@@ -11,10 +11,16 @@
   --c-border: #262d36;
   --c-border-strong: #37414e;
 
-  /* Text — contrast ratios verified against --c-bg for AA */
+  /*
+   * Text — every value clears WCAG AA (4.5:1) against the *lightest* surface it
+   * can land on, --c-surface-raised, not just against --c-bg. Checking only the
+   * base background is what let --c-text-dim ship at #6b7889, which failed on
+   * all three surfaces (4.33 / 3.97 / 3.64) and was flagged by Lighthouse on
+   * the ticker metadata and the tracked-account count.
+   */
   --c-text: #e6ebf2;
-  --c-text-muted: #97a3b4;
-  --c-text-dim: #6b7889;
+  --c-text-muted: #97a3b4; /* 7.61 / 6.97 / 6.40 */
+  --c-text-dim: #818d9e; /* 5.78 / 5.29 / 4.86 */
 
   /* Phosphor accents */
   --c-accent: #4ade80;
