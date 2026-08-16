@@ -57,8 +57,20 @@ avoid. Two guards, both on by default in `.env.example`:
 
 - `POLLER_ENABLED=false` — the background poller does not start.
 - `RA_MOCK=true` — `MockRaClient` (`apps/api/src/ra/mock-client.ts`) replays fixtures and reveals
-  a new achievement every 45 s, so toasts, the live ticker and the catch-up screen can all be
-  exercised with zero network calls.
+  a new achievement every 45 s, with zero network calls.
+
+The two are independent, and the defaults are the *safe* pair, not the *useful* one:
+with `POLLER_ENABLED=false` nothing is ever fetched, so the dashboard stays
+empty however `RA_MOCK` is set, and a newly tracked account never populates. To
+actually exercise toasts, the live ticker and the catch-up screen, run the
+combination that is offline **and** active:
+
+```dotenv
+POLLER_ENABLED=true   # the poller runs
+RA_MOCK=true          # ...but only ever talks to fixtures
+```
+
+Only `RA_MOCK=false` reaches retroachievements.org and spends real quota.
 
 Everything RA-related goes through the `IRaClient` port (`apps/api/src/ra/types.ts`), which is
 what makes the swap total rather than partial.

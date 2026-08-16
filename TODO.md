@@ -1,60 +1,22 @@
 # Remaining work
 
-State at the initial commit: the application runs end to end against the live
-RetroAchievements API, with 164 passing unit tests, a clean lint/type-check
-pass, and complete documentation in [`docs/`](./docs).
+The application runs end to end against the live RetroAchievements API, with
+199 passing tests, a clean lint/type-check pass, and complete documentation in
+[`docs/`](./docs).
 
-What follows is what is **not** done, honestly separated into what was never
-executed, what was never verified, and what was deliberately deferred.
+What follows is what is **not** done, honestly separated into what remains
+blocked, what is still unverified, and what was deliberately deferred.
 
 ---
 
-## 1. Blocked on tooling — never executed
-
-### Docker images
-
-The Dockerfiles, both compose files and the CI workflows are written but have
-**never been built or run**. The Docker daemon was stopped on the development
-machine and the user was not in the `docker` group.
-
-```bash
-sudo systemctl enable --now docker
-sudo usermod -aG docker "$USER"   # log out and back in for the group to apply
-```
-
-Then validate both images actually build and start:
-
-```bash
-docker build -f apps/api/Dockerfile -t ra-dashboard-api:test .
-docker build -f apps/web/Dockerfile -t ra-dashboard-web:test .
-```
-
-Things most likely to need a fix on first build, in rough order of probability:
-
-- **`pnpm install --filter … --prod` layout in `apps/api/Dockerfile`.** pnpm's
-  symlinked `node_modules` in a workspace does not always survive being copied
-  between stages. If the API cannot resolve its dependencies at runtime, switch
-  that stage to `pnpm deploy --filter @ra-dashboard/api --prod /out` and copy
-  `/out` instead.
-- **`nginx-mod-http-brotli` module path** in `apps/web/nginx.conf`. The
-  `load_module` line assumes `modules/ngx_http_brotli_static_module.so`; confirm
-  with `apk info -L nginx-mod-http-brotli`.
-- **nginx running as a non-root user** with a read-only root filesystem. If it
-  refuses to start, the missing writable path will be named in the error.
+## 1. Still blocked
 
 ### Push to GitHub
 
-The `origin` remote is configured but the initial commit was never pushed: no
-SSH key, no `gh` CLI and no credential helper were available.
+`gh` is now authenticated, but the initial commit has **not** been pushed —
+deliberately held back pending review.
 
 ```bash
-# Either
-gh auth login && git push -u origin main
-
-# or SSH
-ssh-keygen -t ed25519 -C yoann.fievez@gmail.com
-# add ~/.ssh/id_ed25519.pub to GitHub, then
-git remote set-url origin git@github.com:kqesar/retroachievements-dashboard.git
 git push -u origin main
 ```
 
@@ -62,88 +24,44 @@ git push -u origin main
 
 ## 2. Never verified — written, plausible, untested
 
-These are the honest gaps. Each is small, but none should be assumed working.
-
-### The catch-up screen with real unread items
-
-The screen renders and its query is written, but it was **only ever seen
-empty**. Seeding a newly tracked account deliberately suppresses events, so no
-unread state could be produced during development.
-
-To exercise it properly: track an account, wait for the seed to finish, then
-unlock an achievement (or insert an `achievement.unlocked` event by hand) and
-reload without acknowledging.
-
-Worth reviewing at the same time: `listMissedAchievements` in
-`apps/api/src/dashboard/queries.ts` correlates achievements to events through
-`json_extract(e.payload_json, '$.achievementId')`. It works, but it is indirect
-and unverified against real data. If it proves fragile, storing
-`achievement_id` as a real column on `events` would be the cleaner fix.
-
-### Responsive layout
-
-Breakpoints are written (the ticker moves below the grid under 900 px, the
-header wraps under 640 px) but the app was **only ever viewed at desktop
-width**. Check 375 px and 768 px.
-
-### Accessibility
-
-ARIA roles, focus styles, labels and `prefers-reduced-motion` are all in place
-by construction, but no audit tool was ever run. Run axe or Lighthouse and fix
-what it finds.
-
-### Lighthouse
-
-Never run. The project standard asks for an excellent score before a front-end
-feature is considered done.
-
-```bash
-pnpm --filter @ra-dashboard/web build
-pnpm --filter @ra-dashboard/web preview
-# then Lighthouse against the preview URL
-```
-
-### Integration tests
-
-Coverage is unit-level only: pure logic, mappers, the dormancy ladder, backfill
-planning, key selection, ingest, crypto, sessions. There is **no test that
-drives an HTTP route**, and none that exercises the SSE stream.
-
-The highest-value additions would be a login → `/api/dashboard/snapshot` →
-`/api/stream` sequence using `app.inject()`, and a reconnect-with-`Last-Event-ID`
-replay assertion.
+Nothing outstanding. Both former entries here (responsive layout and the live
+RetroAchievements integration) are now verified — see §6.
 
 ---
 
 ## 3. Known rough edges
 
-### The "current game" on a player card is often wrong
-
-The card shows the most recently *updated* `game_progress` row, which in
-practice is frequently a meta-game — "Achievement of the Week 2019 - Evergreen"
-appeared during testing rather than the game actually being played.
-
-Better heuristic: pick the game of the player's most recent achievement, not the
-most recently written progress row. Roughly a ten-line change in
-`Dashboard.svelte`'s `progressByAccount` derivation.
-
 ### Rank can be briefly null after a large backfill
 
-Seeing this is normal and self-healing: the rank call is skipped when the token
-bucket is drained by a big backfill, and it fills in on the next poll. Only
-worth revisiting if it persists across several polls.
+Normal and self-healing: the rank call is skipped when the token bucket is
+drained by a big backfill, and it fills in on the next poll. Only worth
+revisiting if it persists across several polls.
 
-### Poller cadence during a long backfill
+### `listMissedAchievements` correlates through JSON
+
+`apps/api/src/dashboard/queries.ts` matches achievements to events via
+`json_extract` on the event payload. It is covered by integration tests and
+demonstrably works, so the `achievement_id` column floated earlier is **not**
+needed. The correlation now matches on `hardcore` as well as the achievement id,
+which fixes the double-listing of an achievement unlocked in both modes.
+
+Remaining trade-off: the query depends on the payload's shape. If a future
+change stops writing `achievementId` or `hardcore` into the event payload, the
+catch-up list silently empties. `apps/api/src/routes/dashboard.spec.ts` is what
+stands between that and production.
+
+### No "importing history" signal in the UI
 
 `BACKFILL_MAX_CHUNKS` walking is spread across ticks, so a very old account
-takes several minutes to fully import. Intended, but undocumented in the UI —
-the dashboard gives no "importing history" signal.
+takes several minutes to import fully. This is intended, but the dashboard shows
+a partially-filled card with no indication that more is coming — a new user
+reasonably reads it as data loss. The pieces to surface it already exist
+(`ra_accounts.seeded_at` is null until the seed completes); it needs a decision
+about where the signal belongs before it is built.
 
 ---
 
 ## 4. Deliberately deferred
-
-Discussed and consciously postponed, not forgotten.
 
 | Item | Why it was deferred | Trigger to revisit |
 |---|---|---|
@@ -158,8 +76,11 @@ Discussed and consciously postponed, not forgotten.
 
 ## 5. First deployment
 
-Full procedure in [`docs/deployment.md`](./docs/deployment.md). The three things
-that silently break SSE, and that no test will catch for you:
+Full procedure in [`docs/deployment.md`](./docs/deployment.md).
+
+The three things that silently break SSE are now **verified working** in the
+container stack (see §6), but they apply again at the *host* nginx layer, which
+is not part of this repo:
 
 1. `proxy_read_timeout` left at its 60 s default cuts every stream once a minute.
 2. `proxy_buffering` left on in **either** nginx layer makes real time vanish
@@ -167,21 +88,80 @@ that silently break SSE, and that no test will catch for you:
 3. `X-Forwarded-Proto` not forwarded breaks `Secure` cookie logic and per-IP
    rate limiting.
 
-After deploying, the decisive check is simply to leave a dashboard tab open for
-**more than a minute**.
+After deploying, the decisive check is to leave a dashboard tab open for **more
+than a minute**.
 
 One operational note: the first `release.yml` run creates the GHCR packages as
-**private**. Either make them public, or keep a `docker login ghcr.io` on the
-VPS.
+**private**. Either make them public, or keep a `docker login ghcr.io` on the VPS.
 
 ---
 
-## 6. Housekeeping
+## 6. Verified since the initial commit
 
-- A leftover `~/package.json` on the development machine declares
-  `devEngines.packageManager: pnpm@^11.22.0`, which Corepack rejects because it
-  is a range rather than an exact version. It breaks `pnpm` in any directory
-  under `$HOME` that has no closer `package.json`. Unrelated to this repository,
-  but worth deleting.
+Recorded here so nobody re-investigates what is already settled.
+
+- **Both Docker images build and run.** The feared `pnpm deploy` rework was
+  unnecessary: pnpm's symlinked `node_modules` survives the stage copy intact,
+  and Argon2's prebuilt musl binary loads (a real login returns 200 in-container).
+- **Three real defects were found and fixed by actually running the stack:**
+  - the root `prepare: husky` script broke every image build under
+    `--prod`/filtered installs → both Dockerfiles now use `--ignore-scripts`;
+  - `tmpfs: /var/lib/nginx` in compose shadowed the `modules` symlink, so the
+    brotli module could never load → mount removed, and `load_module` now uses
+    an absolute path that no mount can shadow;
+  - **no security header reached the HTML document.** nginx drops inherited
+    `add_header` directives in any block declaring its own, and the SPA
+    fallback lands in `location = /index.html`, which sets `Cache-Control`. The
+    CSP, `X-Frame-Options`, `nosniff` and `Referrer-Policy` were silently
+    absent on every page load. Now factored into `security-headers.conf` and
+    re-included per location.
+- **SSE verified end to end through nginx**: the `retry:` preamble arrives
+  unbuffered, heartbeats flow at 25 s, and the stream survives past 60 s.
+- **Lighthouse (desktop, authenticated dashboard): performance 100,
+  accessibility 100, best-practices 100.** Fixed along the way: a contrast
+  failure affecting all three surfaces (`--c-text-dim` was #6b7889, failing at
+  4.33/3.97/3.64), a skipped heading level, and `role="log"` on the `<ul>`
+  orphaning every `<li>`.
+  SEO reads 66 **by design** — the only failing audit is `is-crawlable`, because
+  the app now sends `noindex` and a `Disallow: /` robots.txt. A private
+  dashboard should not be in a search index; do not "fix" this score.
+- **Integration tests exist.** `apps/api/src/routes/*.spec.ts` drive real HTTP
+  routes through `app.inject()`, and the SSE suite talks to a real socket
+  (`inject` cannot observe a stream that never ends), covering live delivery,
+  `Last-Event-ID` replay, `?since=` replay and cross-user isolation. This
+  required extracting `buildApp()` into `apps/api/src/app.ts`; `server.ts` is
+  now composition only.
+- **The catch-up screen was exercised with real unread state**, which had only
+  ever been seen empty.
+- **The live RetroAchievements integration works.** Real credentials validate
+  against retroachievements.org (`status: valid`), and tracking a real account
+  seeded 29 achievements, stats (points, RetroPoints, rank) and 4 game-progress
+  rows through `HttpRaClient` — the path every prior test had mocked.
+- **Responsive layout verified** with Playwright driving Brave at 8 widths
+  (375, 414, 639, 641, 768, 899, 901, 1280) across 4 routes: **zero** horizontal
+  overflow and zero touch targets under 24 px in all 32 combinations. Both
+  breakpoints behave as documented — the ticker sits beside the grid at 1280 and
+  stacks below it at 375.
+- **The "current game" fix was confirmed against live data**, which is the
+  clearest possible evidence: the account's progress rows listed three
+  meta-sets (*Achievement of the Week 2019 - Evergreen*, *Bounty Hunters
+  Villains*, *RA Roulette 2023*) ahead of the real game. The old code displayed
+  the first of those; the card now names *The Legend of Zelda: A Link to the
+  Past*, which the account's owner confirmed is what they were actually playing.
+
+---
+
+## 7. Housekeeping
+
+- The leftover `~/package.json` on the development machine does **not** contain
+  what this file previously claimed. It has no `devEngines` block at all — it
+  reads `{"dependencies": {"async": "^3.2.3", "yarn": "^1.22.17"}}` alongside a
+  `~/package-lock.json` and a `~/node_modules/async`, i.e. the residue of a
+  stray `npm install` run in the home directory. So the Corepack-rejects-a-range
+  problem described earlier is not real. The files are still worth removing (an
+  npm lockfile and a `yarn` dependency in `$HOME` are nothing but a trap for
+  future tooling), but that is the user's call, not a repository concern.
+- `~/.config/retroachievements.env` holds a real API key and is mode `644`.
+  `chmod 600` it.
 - The test subscription to `Scott` added while validating the multi-player view
   can be removed from Settings.
