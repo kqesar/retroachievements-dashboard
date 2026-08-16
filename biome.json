@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/dist", "!**/node_modules", "!**/coverage", "!**/data"]
+    "includes": ["**", "!**/dist", "!**/node_modules", "!**/coverage", "!**/data", "!**/.claude"]
   },
   "formatter": {
     "enabled": true,
