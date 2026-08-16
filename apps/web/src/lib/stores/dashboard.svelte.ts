@@ -170,7 +170,15 @@ function handleProgress(event: MessageEvent<string>): void {
   const { lockedAchievements, ...rest } = envelope.payload;
   const updated: IGameProgress = { ...rest, accountId: envelope.raAccountId };
 
-  progress = [updated, ...progress.filter((entry) => entry.gameId !== updated.gameId)];
+  // Progress is keyed by (account, game) server-side, so the replacement must
+  // match on both. Filtering on gameId alone dropped every other tracked
+  // player's row for that game as soon as two of them played the same title.
+  progress = [
+    updated,
+    ...progress.filter(
+      (entry) => entry.accountId !== updated.accountId || entry.gameId !== updated.gameId,
+    ),
+  ];
   locked = { ...locked, [updated.gameId]: lockedAchievements ?? [] };
 }
 

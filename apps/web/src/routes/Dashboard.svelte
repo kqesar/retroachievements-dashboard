@@ -2,6 +2,7 @@
 import AppShell from '../components/AppShell.svelte';
 import EventTicker from '../components/EventTicker.svelte';
 import PlayerCard from '../components/PlayerCard.svelte';
+import { selectCurrentGames } from '../lib/dashboard/current-game.ts';
 import { t } from '../lib/i18n/index.svelte.ts';
 import Link from '../lib/router/Link.svelte';
 import {
@@ -31,15 +32,6 @@ $effect(() => {
   return () => disconnectStream();
 });
 
-/** Most recent progress entry per account, for the card's current game. */
-const progressByAccount = $derived.by(() => {
-  const map = new Map<number, (typeof dashboard.progress)[number]>();
-  for (const entry of dashboard.progress) {
-    if (!map.has(entry.accountId)) map.set(entry.accountId, entry);
-  }
-  return map;
-});
-
 const lastAchievementByAccount = $derived.by(() => {
   const map = new Map<number, (typeof dashboard.ticker)[number]>();
   for (const entry of dashboard.ticker) {
@@ -47,6 +39,15 @@ const lastAchievementByAccount = $derived.by(() => {
   }
   return map;
 });
+
+/** See `selectCurrentGames`: the newest progress row is not the played game. */
+const progressByAccount = $derived(
+  selectCurrentGames(
+    dashboard.players.map((player) => player.accountId),
+    dashboard.progress,
+    new Map([...lastAchievementByAccount].map(([accountId, a]) => [accountId, a.gameId])),
+  ),
+);
 </script>
 
 <AppShell>
