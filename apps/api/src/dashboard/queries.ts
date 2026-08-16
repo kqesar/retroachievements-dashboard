@@ -127,6 +127,11 @@ export function listMissedAchievements(
                AND e.ra_account_id = a.ra_account_id
                AND e.id > COALESCE((SELECT last_seen_event_id FROM read_markers WHERE dashboard_user_id = ?), 0)
                AND json_extract(e.payload_json, '$.achievementId') = a.ra_achievement_id
+               -- achievements are keyed by (account, achievement, hardcore), so
+               -- matching on the id alone listed the softcore and hardcore rows
+               -- for a single unlock. SQLite maps JSON true/false to 1/0, which
+               -- lines up with the integer column.
+               AND json_extract(e.payload_json, '$.hardcore') = a.hardcore
           )
         ORDER BY a.earned_at DESC
         LIMIT ?`,
