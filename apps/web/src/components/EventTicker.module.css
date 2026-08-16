@@ -1,0 +1,145 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  max-height: calc(100dvh - 10rem);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c-text-muted);
+}
+
+.state {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--c-text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c-text-dim);
+}
+
+.dotLive {
+  background: var(--c-accent);
+  box-shadow: var(--glow-accent);
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+.dotReconnecting {
+  background: var(--c-amber);
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.mute {
+  background: none;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--c-text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-xs);
+  padding: 2px var(--sp-2);
+}
+
+.mute:hover {
+  color: var(--c-text);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: var(--sp-2);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.entry {
+  display: flex;
+  gap: var(--sp-3);
+  padding: var(--sp-2);
+  border-radius: var(--radius-sm);
+}
+
+.entry:hover {
+  background: var(--c-surface-raised);
+}
+
+.badge {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  flex: 0 0 auto;
+  background: var(--c-surface-raised);
+}
+
+.body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.entryTitle {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.entryMeta {
+  font-size: var(--fs-xs);
+  color: var(--c-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.points {
+  color: var(--c-amber);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  align-self: center;
+}
+
+.empty {
+  padding: var(--sp-6) var(--sp-4);
+  color: var(--c-text-dim);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .panel {
+    max-height: 24rem;
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "retroachievements-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.22.0",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "build": "pnpm --filter \"./apps/*\" build",
+    "test": "pnpm --recursive test",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.8",
+    "husky": "9.1.7",
+    "lint-staged": "17.3.0"
+  },
+  "lint-staged": {
+    "*.{ts,js,svelte,json,css}": "biome check --write --no-errors-on-unmatched"
+  }
+}

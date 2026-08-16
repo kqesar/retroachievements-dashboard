@@ -1,0 +1,189 @@
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--c-border-strong);
+}
+
+.primary::before {
+  background: var(--c-accent);
+  box-shadow: var(--glow-accent);
+}
+
+.paused {
+  opacity: 0.6;
+}
+
+.flash {
+  animation: unlock-pulse 2.4s ease-out;
+}
+
+@keyframes unlock-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(74 222 128 / 55%);
+    border-color: var(--c-accent);
+  }
+  100% {
+    box-shadow: 0 0 0 18px rgb(74 222 128 / 0%);
+    border-color: var(--c-border);
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--c-surface-raised);
+  object-fit: cover;
+  flex: 0 0 auto;
+}
+
+.identity {
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rank {
+  color: var(--c-text-dim);
+  font-size: var(--fs-xs);
+}
+
+.pausedBadge {
+  margin-left: auto;
+  padding: 2px var(--sp-2);
+  border: 1px solid var(--c-amber);
+  border-radius: var(--radius-sm);
+  color: var(--c-amber);
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-2);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+}
+
+.statValue {
+  font-size: var(--fs-lg);
+  color: var(--c-text);
+}
+
+.statLabel {
+  color: var(--c-text-dim);
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.game {
+  border-top: 1px solid var(--c-border);
+  padding-top: var(--sp-3);
+}
+
+.gameTitle {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  margin-bottom: var(--sp-2);
+}
+
+.gameName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gauge {
+  height: 6px;
+  background: var(--c-surface-raised);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.gaugeFill {
+  height: 100%;
+  background: var(--c-accent-dim);
+  border-right: 1px solid var(--c-accent);
+}
+
+.lastAchievement {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.badge {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  flex: 0 0 auto;
+}
+
+.empty {
+  color: var(--c-text-dim);
+  font-size: var(--fs-sm);
+}
+
+.missing {
+  margin-top: var(--sp-2);
+}
+
+.missingSummary {
+  cursor: pointer;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.missingList {
+  list-style: none;
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.missingItem {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+}

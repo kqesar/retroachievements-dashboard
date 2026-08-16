@@ -1,0 +1,34 @@
+# syntax=docker/dockerfile:1
+
+FROM node:24-alpine AS build
+WORKDIR /app
+RUN corepack enable
+
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY apps/web/package.json apps/web/
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm config set store-dir /pnpm/store && \
+    pnpm install --frozen-lockfile --filter @ra-dashboard/web
+
+COPY apps/web apps/web
+RUN pnpm --filter @ra-dashboard/web build
+
+
+# Alpine's nginx package carries the brotli module, which the official
+# nginx:alpine image does not. Building on alpine directly is both lighter and
+# the only way to get a real `brotli_static on`.
+FROM alpine:3.24 AS runtime
+RUN apk add --no-cache nginx nginx-mod-http-brotli
+
+COPY --from=build /app/apps/web/dist /usr/share/nginx/html
+COPY apps/web/nginx.conf /etc/nginx/nginx.conf
+
+# nginx needs a writable prefix even when serving only static files.
+RUN mkdir -p /tmp/client_body && chown -R nginx:nginx /usr/share/nginx/html /tmp
+USER nginx
+
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:8080/ >/dev/null 2>&1 || exit 1
+
+CMD ["nginx", "-g", "daemon off;"]

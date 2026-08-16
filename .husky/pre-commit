@@ -1,0 +1,21 @@
+# Git runs hooks with a minimal, non-interactive PATH. Version managers hook
+# into shell startup files that are never sourced here, so a Node installed
+# through nvm/fnm is invisible — which breaks commits from IDEs and GUI git
+# clients even though the terminal works fine.
+if ! command -v pnpm >/dev/null 2>&1; then
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  # shellcheck source=/dev/null
+  [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" --no-use >/dev/null 2>&1
+  command -v nvm >/dev/null 2>&1 && nvm use >/dev/null 2>&1
+fi
+
+if ! command -v pnpm >/dev/null 2>&1 && command -v corepack >/dev/null 2>&1; then
+  corepack enable pnpm >/dev/null 2>&1
+fi
+
+if ! command -v pnpm >/dev/null 2>&1; then
+  echo "pre-commit: pnpm not found. Install Node 24 (see .nvmrc) and run 'corepack enable'." >&2
+  exit 1
+fi
+
+pnpm exec lint-staged

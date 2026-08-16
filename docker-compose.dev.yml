@@ -1,0 +1,46 @@
+# Containerised development. `pnpm dev` on the host is faster; this exists so
+# the stack runs identically without a local Node install.
+#
+#   docker compose -f docker-compose.dev.yml up --build
+
+services:
+  api:
+    image: node:24-alpine
+    working_dir: /app/apps/api
+    command: sh -c "corepack enable && cd /app && pnpm install && cd apps/api && node --watch --env-file-if-exists=/app/.env src/server.ts"
+    environment:
+      NODE_ENV: development
+      DATABASE_PATH: /app/apps/api/data/dashboard.sqlite
+    ports:
+      - '127.0.0.1:3000:3000'
+    volumes:
+      - .:/app
+      # Named volumes keep container node_modules off the host tree: pnpm's
+      # symlinked store and any native binary must match the container, not the
+      # developer's machine.
+      - api-modules:/app/node_modules
+      - api-app-modules:/app/apps/api/node_modules
+
+  web:
+    image: node:24-alpine
+    working_dir: /app/apps/web
+    command: sh -c "corepack enable && cd /app && pnpm install && cd apps/web && pnpm dev --host 0.0.0.0"
+    ports:
+      # Vite serves the app and its HMR client on the same port.
+      - '127.0.0.1:5173:5173'
+    volumes:
+      - .:/app
+      - web-modules:/app/node_modules
+      - web-app-modules:/app/apps/web/node_modules
+    depends_on:
+      - api
+    # Watcher polling stays off: inotify propagates into containers on Linux,
+    # and polling would burn CPU we do not have to spare.
+    environment:
+      CHOKIDAR_USEPOLLING: 'false'
+
+volumes:
+  api-modules:
+  api-app-modules:
+  web-modules:
+  web-app-modules:

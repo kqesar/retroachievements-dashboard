@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+
+# Secrets — never commit real values, see .env.example
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+
+# Runtime data (SQLite database + WAL sidecars)
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Test / coverage
+coverage/
+
+# Editors & OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
+
+# Docker secrets (never committed)
+secrets/

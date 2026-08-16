@@ -1,0 +1,87 @@
+# Production stack. Images are built in CI and pulled here — never built on the
+# VPS, where a full build would fight the 2 GB budget on its own.
+#
+#   docker compose pull && docker compose up -d
+
+services:
+  api:
+    image: ghcr.io/kqesar/ra-dashboard-api:latest
+    restart: unless-stopped
+    # Deliberately not published: only the web container may reach it.
+    expose:
+      - '3000'
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      ADMIN_LOGIN: ${ADMIN_LOGIN:?set ADMIN_LOGIN in .env}
+      # Secrets arrive as files, never as environment variables: env leaks
+      # through `docker inspect`, /proc/<pid>/environ and crash dumps.
+      ADMIN_PASSWORD_FILE: /run/secrets/admin_password
+      SESSION_SECRET_FILE: /run/secrets/session_secret
+      CREDENTIALS_SECRET_FILE: /run/secrets/credentials_secret
+      POLLER_ENABLED: 'true'
+      RA_MOCK: 'false'
+      AUTO_PAUSE_DAYS: ${AUTO_PAUSE_DAYS:-90}
+      SEED_WINDOW_DAYS: ${SEED_WINDOW_DAYS:-30}
+      BACKFILL_CHUNK_DAYS: ${BACKFILL_CHUNK_DAYS:-30}
+      BACKFILL_MAX_CHUNKS: ${BACKFILL_MAX_CHUNKS:-48}
+      EVENTS_RETENTION_DAYS: ${EVENTS_RETENTION_DAYS:-30}
+    secrets:
+      - admin_password
+      - session_secret
+      - credentials_secret
+    volumes:
+      - ra-data:/data
+    # Only the database volume and /tmp are writable.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 0.75
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  web:
+    image: ghcr.io/kqesar/ra-dashboard-web:latest
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    # Bound to loopback: the host nginx terminates TLS in front, so nothing is
+    # reachable without going through it.
+    ports:
+      - '127.0.0.1:8080:8080'
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/lib/nginx
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    cpus: 0.25
+
+secrets:
+  admin_password:
+    file: ./secrets/admin_password
+  session_secret:
+    file: ./secrets/session_secret
+  # Must never be backed up alongside the ra-data volume — see docs/security.md.
+  credentials_secret:
+    file: ./secrets/credentials_secret
+
+volumes:
+  ra-data:

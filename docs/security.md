@@ -1,0 +1,138 @@
+# Security
+
+The dashboard is exposed on the public internet from a small VPS, behind an nginx reverse proxy
+terminating TLS. This document states what is protected, how, and — as importantly — what is
+deliberately *not* protected and why.
+
+## Threat model
+
+Realistic adversaries, in descending order of likelihood:
+
+1. **Opportunistic credential stuffing** against a public login form.
+2. **A leaked backup or volume snapshot** — far more common on a personal VPS than a live
+   intrusion, and the reason encryption at rest earns its place.
+3. **Full server compromise.** Acknowledged as unwinnable by cryptography alone (see
+   [Credential encryption](#credential-encryption)); the goal there is detection and recovery.
+
+Explicitly out of scope: a determined attacker with root on the box, and side-channel attacks
+against the host.
+
+## Authentication
+
+**Passwords** are hashed with **Argon2id** (`@node-rs/argon2`) at the OWASP baseline —
+`m=19456` (19 MiB), `t=2`, `p=1`.
+
+Argon2id is *memory-hard*: cracking requires ~19 MiB per guess, which collapses the massive
+parallelism that makes GPUs so effective against bcrypt and, far worse, against fast hashes like
+SHA-256. On a 1 vCore VPS these parameters also cost the server real CPU, which is a second
+reason the login route is rate-limited — the limit protects the box, not only the accounts.
+
+The stored hash is self-describing (`$argon2id$v=19$m=19456,t=2,p=1$salt$digest`), so parameters
+are read back from it at verification time. Raising the cost later is therefore non-breaking:
+`needsRehash()` detects legacy parameters and the password is transparently re-hashed on the
+next successful login.
+
+> `Algorithm.Argon2id` from `@node-rs/argon2` is an ambient const enum and cannot be imported
+> under `verbatimModuleSyntax`. The numeric value is inlined in `auth/password.ts`, and
+> `password.spec.ts` asserts that produced hashes really begin with `$argon2id$` — a wrong
+> constant fails the test rather than silently weakening hashing.
+
+**Sessions** are server-side and revocable. The cookie carries a 256-bit random token; the
+database stores only its **SHA-256**. A leaked database therefore yields nothing replayable.
+Argon2 is unnecessary here: the token is already high-entropy, so there is nothing to brute-force.
+
+| Property | Value |
+|---|---|
+| Cookie | `ra_session`, `HttpOnly`, `SameSite=Strict`, signed, `Secure` in production |
+| Lifetime | 7 days, sliding — renewed once less than 6 days remain |
+| Revocation | Individually, all-but-current, or all; cascades on user deletion |
+| Cleanup | Expired rows purged hourly and on access |
+
+`SameSite=Strict` is viable because the SPA and the API share one origin behind nginx. `Secure`
+is disabled in development only, where the dev server speaks plain HTTP.
+
+**No public sign-up.** The first administrator is seeded from `ADMIN_LOGIN` / `ADMIN_PASSWORD`
+on an empty database and flagged `must_change_password`, so the environment value is a one-shot
+credential. Every other account is created by an administrator.
+
+**Changing a password revokes every other session**, keeping only the caller's. That is the
+point of changing it after a suspected compromise.
+
+**No 2FA yet.** Account security therefore rests entirely on password quality (12 characters
+minimum). The `totp_secret` column already exists, so enabling TOTP later is purely additive
+with no migration.
+
+## Login hardening
+
+- 5 attempts per 15 minutes, per IP **and** per login.
+- Failures are indistinguishable: the same 401 and the same message whether the account exists
+  or the password is wrong.
+- Unknown logins are verified against a real dummy Argon2 hash, so response time does not leak
+  account existence.
+- Failed attempts are logged with IP and login at `warn` level, which is fail2ban-friendly.
+
+## Credential encryption
+
+RetroAchievements API keys are supplied by each user through the UI and stored encrypted with
+**AES-256-GCM**, keyed from `CREDENTIALS_SECRET`.
+
+**The limit, stated plainly:** unattended polling requires the server to decrypt keys without
+human involvement, so an attacker holding the server can do the same. No vault changes that, and
+a KMS on the same VPS would be theatre. The objective is to make compromise expensive,
+detectable and recoverable — not impossible.
+
+What that buys, concretely:
+
+- **A leaked backup is useless** — provided `CREDENTIALS_SECRET` is never backed up alongside
+  the SQLite file. This single rule captures most of the value of encryption at rest, and costs
+  nothing. Keep them in separate failure domains.
+- **Secrets arrive as files** (`SESSION_SECRET_FILE`, `CREDENTIALS_SECRET_FILE` → Docker
+  secrets), not environment variables, which leak through `docker inspect`,
+  `/proc/<pid>/environ`, crash dumps and occasionally logs.
+- **Recovery is cheap.** An RA key is read-only and regenerates in ten seconds on
+  retroachievements.org. **Rotation is the real defence**, not encryption.
+
+Keys are never returned to the browser: the UI shows a mask, a validity status, and the date of
+the last check.
+
+## Transport and headers
+
+TLS terminates at the host nginx. The application publishes a single port bound to
+`127.0.0.1`, so nothing is reachable without traversing TLS.
+
+| Header | Value | Set by |
+|---|---|---|
+| `Content-Security-Policy` | `default-src 'self'`, no `unsafe-inline` | API (helmet) + nginx for the SPA |
+| `X-Frame-Options` | `DENY` | API |
+| `Referrer-Policy` | `no-referrer` | API |
+| `X-Content-Type-Options` | `nosniff` | API |
+| `Strict-Transport-Security` | — | **Host nginx**, which owns TLS |
+
+CSP needs no `unsafe-inline` because Vite emits hashed assets and styling goes through CSS
+Modules, so nothing is inlined.
+
+> **Not yet done:** helmet's CSP only covers API responses. The header that matters for the
+> application is the one on the HTML document, which nginx serves — it must be configured in the
+> web container's `nginx.conf` (step 9).
+
+`trustProxy` is enabled so `X-Forwarded-Proto` and `X-Forwarded-For` survive both proxy layers.
+Without it, `Secure` cookie logic and per-IP rate limiting would reason about the proxy rather
+than the client.
+
+## Repository hygiene
+
+The repository is designed to be publishable. Security must never depend on the code being
+unread.
+
+- `.env.example` is versioned with placeholder values; the real `.env` is git-ignored and
+  `chmod 600`.
+- No secret in a Dockerfile `ARG`/`ENV` — they survive in `docker history`.
+- `.gitignore` covers `.env`, `data/`, `*.pem`, `*.key` and dumps.
+- Third-party GitHub Actions are pinned by commit SHA; pushing to GHCR uses the workflow's
+  built-in `GITHUB_TOKEN`, so no long-lived registry secret is stored anywhere.
+
+## Input handling
+
+Every request body is validated with zod before use, and all SQL uses bound parameters through
+prepared statements. Logs redact cookies, authorization headers, and any field named
+`password`, `currentPassword`, `newPassword` or `apiKey`.
