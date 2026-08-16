@@ -11,9 +11,13 @@ RUN corepack enable
 # Manifests first, so a source-only change reuses the install layer.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/api/package.json apps/api/
+# --ignore-scripts is required, not merely prudent: the root `prepare` script
+# runs husky, a devDependency that --prod does not install. It also stops any
+# transitive dependency from executing code during the image build.
+# Nothing here needs a postinstall — Argon2 ships prebuilt musl binaries.
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm config set store-dir /pnpm/store && \
-    pnpm install --frozen-lockfile --filter @ra-dashboard/api --prod
+    pnpm install --frozen-lockfile --filter @ra-dashboard/api --prod --ignore-scripts
 
 
 FROM node:24-alpine AS runtime

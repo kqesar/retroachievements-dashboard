@@ -64,9 +64,11 @@ services:
     ports:
       - '127.0.0.1:8080:8080'
     read_only: true
+    # /tmp alone: nginx.conf already routes the pid file and every temp path
+    # there. Mounting /var/lib/nginx as well would shadow its `modules` symlink
+    # and stop the brotli module from loading at all.
     tmpfs:
       - /tmp
-      - /var/lib/nginx
     cap_drop:
       - ALL
     security_opt:

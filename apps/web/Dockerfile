@@ -6,9 +6,12 @@ RUN corepack enable
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/web/package.json apps/web/
+# The root `prepare` script runs husky, which has no business in an image build
+# and is absent from this filtered install; ignoring scripts also keeps any
+# transitive dependency from executing code here.
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm config set store-dir /pnpm/store && \
-    pnpm install --frozen-lockfile --filter @ra-dashboard/web
+    pnpm install --frozen-lockfile --filter @ra-dashboard/web --ignore-scripts
 
 COPY apps/web apps/web
 RUN pnpm --filter @ra-dashboard/web build
@@ -22,6 +25,7 @@ RUN apk add --no-cache nginx nginx-mod-http-brotli
 
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 COPY apps/web/nginx.conf /etc/nginx/nginx.conf
+COPY apps/web/security-headers.conf /etc/nginx/security-headers.conf
 
 # nginx needs a writable prefix even when serving only static files.
 RUN mkdir -p /tmp/client_body && chown -R nginx:nginx /usr/share/nginx/html /tmp
