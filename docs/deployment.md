@@ -15,7 +15,18 @@ pinned by commit SHA rather than by a movable tag.
 
 ```bash
 git clone <repo> ra-dashboard && cd ra-dashboard
+./scripts/ra-dashboard.sh install
+```
 
+That generates `secrets/` with fresh random values, creates `.env` from the
+example and brings the stack up, waiting until both containers report healthy.
+**Set `ADMIN_LOGIN` in `.env` to something that is not `admin` before signing
+in** — this repository is readable, so the seeding logic is public and a
+guessable login gives away half the pair.
+
+The manual equivalent, if you would rather see each step:
+
+```bash
 mkdir -p secrets && chmod 700 secrets
 openssl rand -base64 48 | tr -d '\n' > secrets/session_secret
 openssl rand -base64 48 | tr -d '\n' > secrets/credentials_secret
@@ -32,7 +43,45 @@ is forced on first login, so that value is single-use. Then enter your
 RetroAchievements username and API key in the onboarding screen — the server
 holds no RA credentials of its own.
 
-Updating later is `docker compose pull && docker compose up -d`.
+## Day-to-day operation
+
+`scripts/ra-dashboard.sh` wraps the commands you actually run on the box. It
+never builds anything, takes a `flock` so two cron runs cannot overlap, and
+refuses to start if the Docker daemon is not answering.
+
+| Command | What it does |
+|---|---|
+| `install` | First-time setup, described above |
+| `status` | `compose ps`, live memory and CPU, backup count |
+| `check` | Pulls images and reports whether a newer one is waiting. **Restarts nothing.** Exit code `10` means an update is available |
+| `deploy` | Runs `check`, and if something is new: backs up, applies, waits for healthy, prunes dangling images |
+| `backup` | Database snapshot only |
+
+Pulling is what `check` does — it downloads layers but leaves the running
+containers alone, which is what makes it safe to schedule.
+
+### Scheduling the check
+
+```cron
+# Look for a new image every morning; mail only when there is one.
+30 6 * * *  cd /srv/ra-dashboard && ./scripts/ra-dashboard.sh check
+# Weekly backup, independent of any deploy.
+15 4 * * 0  cd /srv/ra-dashboard && ./scripts/ra-dashboard.sh backup
+```
+
+`check` stays silent when everything is current, so cron only writes to you when
+there is something to decide. Set `RA_VERBOSE=1` if you want it to speak either
+way.
+
+**Deliberately not automated: applying the update.** A cron `deploy` would mean
+any push to `main` reaches production unreviewed, and migrations are
+forward-only — an automatic deploy is an automatic one-way door. Reading the
+mail and typing `deploy` costs seconds and keeps the decision yours. If you do
+want it automatic later, that is the point at which a GitHub Environment with a
+required reviewer earns its place.
+
+`deploy` always takes a backup before touching anything — see
+[Backups](#backups) below for what that involves and its two limits.
 
 ## Host nginx
 
@@ -99,14 +148,32 @@ placeholders only.
 | `CREDENTIALS_SECRET_FILE` | Master key for RA credential encryption | Docker secret |
 | `LOG_LEVEL` | pino level | `.env` |
 | `AUTO_PAUSE_DAYS` etc. | Poller tuning | `.env`, defaults are fine |
+| `GAME_CATALOGUE_TTL_HOURS` | Reuse window for a stored game catalogue | `.env`, default 24 |
+| `COMPLETION_REFRESH_HOURS` | Minimum gap between two library walks | `.env`, default 6 |
+| `CONSOLES_REFRESH_DAYS` | Reuse window for the console reference list | `.env`, default 30 |
 
 There is **no RA credential in the deployment**: users supply theirs through the
 UI.
 
 ## Backups
 
-The volume `ra-data` holds `dashboard.sqlite`. Back it up with the database
-quiesced, or use `sqlite3 .backup`.
+`./scripts/ra-dashboard.sh backup` archives the `ra-data` volume; `deploy` runs
+it first, unprompted.
+
+SQLite is in WAL mode, so the `.sqlite` file **on its own is not a consistent
+snapshot** — the `-wal` and `-shm` sidecars are part of the state. The script
+stops the API for a few seconds, archives all three from the volume through a
+throwaway container, and starts it again. That is the dependency-free way to get
+the three files in agreement; the alternative needs a `sqlite3` binary the box
+may not have. `RA_BACKUP_DIR` (default `./backups`) and `RA_BACKUP_KEEP`
+(default 14) control where and how many.
+
+Two things the script deliberately does not do:
+
+1. **Copy the archives off the machine.** A backup sitting on the same disk as
+   the database covers a bad deploy, not a dead VPS. Add an `rsync` or an
+   object-storage push, and keep it out of this repository.
+2. **Include the secrets.**
 
 > **The one rule that matters.** Never back up `secrets/credentials_secret`
 > alongside the database. A leaked backup is the realistic threat on a personal
@@ -114,7 +181,9 @@ quiesced, or use `sqlite3 .backup`.
 > separate failure domain is what makes encryption at rest actually worth
 > something. See [security.md](./security.md).
 
-A backup that has never been restored is not a backup. Test it.
+A backup that has never been restored is not a backup. Test it — restoring is
+`docker compose down`, `docker run --rm -v <volume>:/data -v $PWD/backups:/b
+alpine:3.24 tar xzf /b/<archive> -C /data`, then `docker compose up -d`.
 
 ## Rollback
 
