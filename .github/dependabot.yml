@@ -1,0 +1,118 @@
+# Dependabot — monthly, grouped, majors included.
+#
+# Why several groups rather than one "everything" PR: a single group with majors
+# produces one pull request that is red until *every* breaking change in it is
+# resolved, with no way to land the easy half. Splitting along the lines where
+# packages actually have to move together keeps each PR independently mergeable
+# — which is the point of grouping in the first place.
+#
+# `directories` (plural) is used because it is the only form that accepts globs;
+# it covers the workspace root and both apps without relying on how Dependabot
+# infers pnpm workspaces.
+version: 2
+
+updates:
+  # --------------------------------------------------------------------------
+  # Front-end and back-end dependencies (pnpm — handled by the npm ecosystem)
+  # --------------------------------------------------------------------------
+  - package-ecosystem: npm
+    directories:
+      - '/'
+      - '/apps/*'
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: 'chore(deps)'
+      prefix-development: 'chore(deps-dev)'
+    groups:
+      # Svelte and TypeScript move as one unit or not at all.
+      #
+      # svelte-check and @sveltejs/vite-plugin-svelte both declare peer ranges on
+      # svelte *and* typescript, so bumping any one of them alone produces a PR
+      # that cannot pass `svelte-check` until the others catch up. TypeScript is
+      # also not semver in the usual sense — it ships breaking changes in minor
+      # releases — which is the second reason it belongs here rather than with
+      # ordinary tooling.
+      svelte-toolchain:
+        patterns:
+          - 'svelte'
+          - 'svelte-check'
+          - '@sveltejs/*'
+          - 'typescript'
+          - 'vite'
+          - 'vite-plugin-*'
+        update-types: ['major', 'minor', 'patch']
+
+      # Runtime dependencies of the API. A Fastify major drags its plugins with
+      # it, so they are grouped for the same lockstep reason.
+      api-runtime:
+        patterns:
+          - 'fastify'
+          - '@fastify/*'
+          - 'fastify-plugin'
+          - 'zod'
+          - 'pino'
+          - 'undici'
+          - '@node-rs/*'
+        update-types: ['major', 'minor', 'patch']
+
+      # Everything else: linting, git hooks, test runner, type stubs. These land
+      # together and rarely fight each other.
+      tooling:
+        patterns:
+          - '*'
+        exclude-patterns:
+          - 'svelte'
+          - 'svelte-check'
+          - '@sveltejs/*'
+          - 'typescript'
+          - 'vite'
+          - 'vite-plugin-*'
+          - 'fastify'
+          - '@fastify/*'
+          - 'fastify-plugin'
+          - 'zod'
+          - 'pino'
+          - 'undici'
+          - '@node-rs/*'
+        update-types: ['major', 'minor', 'patch']
+
+  # --------------------------------------------------------------------------
+  # Base images
+  # --------------------------------------------------------------------------
+  # A major here needs a human: Dependabot has no idea which Node releases are
+  # LTS, and this project is LTS-only. `node:25-alpine` is a valid bump and a
+  # wrong one. Check the release line before merging.
+  - package-ecosystem: docker
+    directories:
+      - '/apps/api'
+      - '/apps/web'
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: 'chore(docker)'
+    groups:
+      base-images:
+        patterns: ['*']
+        update-types: ['major', 'minor', 'patch']
+
+  # --------------------------------------------------------------------------
+  # GitHub Actions
+  # --------------------------------------------------------------------------
+  # Actions are pinned by commit SHA against supply-chain tampering, which makes
+  # them invisible to any manual "is this current?" check — the tag comment is
+  # the only hint, and it lies as soon as it is stale. Dependabot rewrites both
+  # the SHA and the comment, which is the only sustainable way to keep pinning.
+  - package-ecosystem: github-actions
+    directory: '/'
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: 'chore(ci)'
+    groups:
+      actions:
+        patterns: ['*']
+        update-types: ['major', 'minor', 'patch']
