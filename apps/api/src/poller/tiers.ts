@@ -78,11 +78,3 @@ export function isDue(lastPolledAt: number | null, tier: TPollTier, now: number)
   if (lastPolledAt === null) return true;
   return now - lastPolledAt >= intervalFor(tier);
 }
-
-/**
- * Stats and game progress are skipped once an account is deeply dormant: only
- * the achievement window is worth a request when nothing has happened in weeks.
- */
-export function shouldFetchSecondaryData(tier: TPollTier): boolean {
-  return tier !== 'dormant' && tier !== 'deep';
-}

@@ -1,5 +1,6 @@
 <script lang="ts">
 import AppShell from '../components/AppShell.svelte';
+import RaProfileLink from '../components/RaProfileLink.svelte';
 import { ApiError } from '../lib/api/client.ts';
 import {
   authApi,
@@ -247,7 +248,10 @@ const hasOtherSessions = $derived(sessions.some((session) => !session.current));
       {#each subscriptions as subscription (subscription.accountId)}
         <li class={styles.sessionItem}>
           <span class={styles.sessionAgent}>
-            {subscription.displayName ?? subscription.username}
+            <RaProfileLink
+              username={subscription.username}
+              label={subscription.displayName}
+            />
           </span>
           {#if subscription.isPrimary}
             <span class={styles.sessionCurrent}>{t('settings_subscriptions_primary')}</span>

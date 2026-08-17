@@ -5,32 +5,13 @@ import PlayerCard from '../components/PlayerCard.svelte';
 import { selectCurrentGames } from '../lib/dashboard/current-game.ts';
 import { t } from '../lib/i18n/index.svelte.ts';
 import Link from '../lib/router/Link.svelte';
-import {
-  connectStream,
-  dashboard,
-  disconnectStream,
-  loadSnapshot,
-} from '../lib/stores/dashboard.svelte.ts';
+import { dashboard } from '../lib/stores/dashboard.svelte.ts';
 import styles from './Dashboard.module.css';
 
-let loading = $state(true);
-let failed = $state(false);
-
-$effect(() => {
-  loadSnapshot()
-    .then(() => {
-      // Only after the snapshot, so the stream can resume from its event id and
-      // nothing that lands in between is lost.
-      connectStream();
-      loading = false;
-    })
-    .catch(() => {
-      failed = true;
-      loading = false;
-    });
-
-  return () => disconnectStream();
-});
+// The snapshot and the stream are owned by App.svelte, so they survive
+// navigation; this screen only reflects their state.
+const loading = $derived(dashboard.status === 'idle' || dashboard.status === 'loading');
+const failed = $derived(dashboard.status === 'failed');
 
 const lastAchievementByAccount = $derived.by(() => {
   const map = new Map<number, (typeof dashboard.ticker)[number]>();

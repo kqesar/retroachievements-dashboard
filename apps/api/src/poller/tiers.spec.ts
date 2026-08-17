@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  intervalFor,
-  isDue,
-  selectTier,
-  shouldAutoPause,
-  shouldFetchSecondaryData,
-  TIER_INTERVALS,
-} from './tiers.ts';
+import { intervalFor, isDue, selectTier, shouldAutoPause, TIER_INTERVALS } from './tiers.ts';
 
 const NOW = Date.UTC(2026, 7, 16, 12, 0, 0);
 const MINUTE = 60_000;
@@ -102,19 +95,6 @@ describe('isDue', () => {
   it('waits for the tier interval to elapse', () => {
     expect(isDue(ago(intervalFor('cool') - 1), 'cool', NOW)).toBe(false);
     expect(isDue(ago(intervalFor('cool')), 'cool', NOW)).toBe(true);
-  });
-});
-
-describe('shouldFetchSecondaryData', () => {
-  it('skips stats and progress once deeply dormant', () => {
-    expect(shouldFetchSecondaryData('dormant')).toBe(false);
-    expect(shouldFetchSecondaryData('deep')).toBe(false);
-  });
-
-  it('keeps them for active tiers', () => {
-    for (const tier of ['live', 'hot', 'warm', 'cool', 'idle'] as const) {
-      expect(shouldFetchSecondaryData(tier)).toBe(true);
-    }
   });
 });
 

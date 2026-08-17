@@ -1,4 +1,13 @@
-import type { IRaAchievement, IRaGameProgress, IRaUserSummary } from './types.ts';
+import type {
+  IRaAchievement,
+  IRaCompletionPage,
+  IRaConsole,
+  IRaGameAchievement,
+  IRaGameProgress,
+  IRaUserSummary,
+  TRaAchievementType,
+  TRaAwardKind,
+} from './types.ts';
 
 /**
  * The RetroAchievements API mixes PascalCase keys with stringly-typed numbers
@@ -73,32 +82,129 @@ export function mapUserSummary(
   };
 }
 
+/**
+ * The four values observed on live data, plus the unclassified majority.
+ * Anything unrecognised collapses to null rather than being passed through, so
+ * a new upstream category cannot leak into a typed column.
+ */
+const ACHIEVEMENT_TYPES = new Set(['progression', 'win_condition', 'missable']);
+
+function toAchievementType(value: unknown): TRaAchievementType {
+  return typeof value === 'string' && ACHIEVEMENT_TYPES.has(value)
+    ? (value as TRaAchievementType)
+    : null;
+}
+
+function mapGameAchievement(raw: Record<string, unknown>): IRaGameAchievement | null {
+  const achievementId = toNumber(raw.ID, 0);
+  if (achievementId === 0) return null;
+
+  return {
+    achievementId,
+    title: toText(raw.Title),
+    description: toText(raw.Description),
+    points: toNumber(raw.Points),
+    trueRatio: toNumber(raw.TrueRatio),
+    badgeName: toText(raw.BadgeName),
+    type: toAchievementType(raw.Type),
+    displayOrder: toNumber(raw.DisplayOrder),
+    numAwarded: toNumber(raw.NumAwarded),
+    numAwardedHardcore: toNumber(raw.NumAwardedHardcore),
+    // Absent entirely when the player has not unlocked it, which is how locked
+    // achievements are told apart — there is no explicit flag.
+    earnedAt: parseRaDate(raw.DateEarned),
+    earnedHardcoreAt: parseRaDate(raw.DateEarnedHardcore),
+  };
+}
+
+const AWARD_KINDS = new Set(['mastered', 'completed', 'beaten-hardcore', 'beaten-softcore']);
+
+function toAwardKind(value: unknown): TRaAwardKind {
+  return typeof value === 'string' && AWARD_KINDS.has(value) ? (value as TRaAwardKind) : null;
+}
+
+/**
+ * One page of `API_GetUserCompletionProgress`.
+ *
+ * Unlike the achievement feed, this endpoint returns real numbers and ISO 8601
+ * timestamps with an explicit offset (`2026-08-15T08:27:52+00:00`), which
+ * `parseRaDate` passes straight to `Date` — the space-separated UTC fix-up does
+ * not apply here.
+ */
+export function mapCompletionPage(raw: unknown): IRaCompletionPage {
+  if (!raw || typeof raw !== 'object') return { total: 0, entries: [] };
+  const source = raw as Record<string, unknown>;
+
+  const rows = Array.isArray(source.Results) ? source.Results : [];
+  const entries = rows
+    .filter((row): row is Record<string, unknown> => !!row && typeof row === 'object')
+    .map((row) => ({
+      gameId: toNumber(row.GameID),
+      title: toText(row.Title),
+      icon: toText(row.ImageIcon),
+      consoleId: toNumber(row.ConsoleID),
+      consoleName: toText(row.ConsoleName),
+      maxPossible: toNumber(row.MaxPossible),
+      numAwarded: toNumber(row.NumAwarded),
+      numAwardedHardcore: toNumber(row.NumAwardedHardcore),
+      highestAwardKind: toAwardKind(row.HighestAwardKind),
+      highestAwardDate: parseRaDate(row.HighestAwardDate),
+      mostRecentAwardDate: parseRaDate(row.MostRecentAwardedDate),
+    }))
+    .filter((entry) => entry.gameId !== 0);
+
+  return { total: toNumber(source.Total, entries.length), entries };
+}
+
+export function mapConsoles(raw: unknown): IRaConsole[] {
+  if (!Array.isArray(raw)) return [];
+
+  return raw
+    .filter((row): row is Record<string, unknown> => !!row && typeof row === 'object')
+    .map((row) => ({
+      consoleId: toNumber(row.ID),
+      name: toText(row.Name),
+      iconUrl: toText(row.IconURL),
+      isGameSystem: row.IsGameSystem !== false,
+      active: row.Active !== false,
+    }))
+    .filter((entry) => entry.consoleId !== 0 && entry.name.length > 0);
+}
+
 export function mapGameProgress(gameId: number, raw: Record<string, unknown>): IRaGameProgress {
-  const achievements = Object.values(
+  const entries = Object.values(
     (raw.Achievements as Record<string, unknown> | undefined) ?? {},
   ).filter((entry): entry is Record<string, unknown> => !!entry && typeof entry === 'object');
 
+  const achievements = entries
+    .map(mapGameAchievement)
+    .filter((entry): entry is IRaGameAchievement => entry !== null);
+
   const earned = achievements.filter(
-    (entry) => entry.DateEarned || entry.DateEarnedHardcore,
+    (entry) => entry.earnedAt !== null || entry.earnedHardcoreAt !== null,
   ).length;
 
   const locked = achievements
-    .filter((entry) => !entry.DateEarned && !entry.DateEarnedHardcore)
+    .filter((entry) => entry.earnedAt === null && entry.earnedHardcoreAt === null)
     .map((entry) => ({
-      achievementId: toNumber(entry.ID),
-      title: toText(entry.Title),
-      description: toText(entry.Description),
-      points: toNumber(entry.Points),
-      badgeName: toText(entry.BadgeName),
-    }))
-    .filter((entry) => entry.achievementId !== 0);
+      achievementId: entry.achievementId,
+      title: entry.title,
+      description: entry.description,
+      points: entry.points,
+      badgeName: entry.badgeName,
+    }));
 
   return {
     gameId: toNumber(raw.ID, gameId),
     gameTitle: toText(raw.Title),
     gameIcon: toText(raw.ImageIcon),
+    consoleId: toNullableNumber(raw.ConsoleID),
+    consoleName: typeof raw.ConsoleName === 'string' ? raw.ConsoleName : null,
     earned,
     total: achievements.length,
+    numDistinctPlayersCasual: toNumber(raw.NumDistinctPlayersCasual),
+    numDistinctPlayersHardcore: toNumber(raw.NumDistinctPlayersHardcore),
+    achievements,
     lockedAchievements: locked,
   };
 }

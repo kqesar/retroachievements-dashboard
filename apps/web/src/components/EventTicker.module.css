@@ -74,6 +74,36 @@
   color: var(--c-text);
 }
 
+.filters {
+  display: flex;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.filter {
+  background: none;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--c-text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-xs);
+  /* Keeps the hit area at or above the 24px floor this project holds to. */
+  min-height: 24px;
+  padding: var(--sp-1) var(--sp-3);
+}
+
+.filter:hover {
+  color: var(--c-text);
+}
+
+.filterActive {
+  background: var(--c-accent-dim);
+  border-color: var(--c-accent);
+  color: var(--c-text);
+}
+
 .list {
   list-style: none;
   margin: 0;
@@ -89,10 +119,39 @@
   gap: var(--sp-3);
   padding: var(--sp-2);
   border-radius: var(--radius-sm);
+  /* Reserved on every row so the accent bar never shifts the layout. */
+  border-left: 3px solid transparent;
 }
 
 .entry:hover {
   background: var(--c-surface-raised);
+}
+
+/*
+ * Your own unlocks. The accent bar carries the distinction visually; the "toi"
+ * label in the metadata carries it for anyone who cannot see colour, so the
+ * information is never colour-only (WCAG 1.4.1).
+ */
+.entryMine {
+  background: var(--c-surface-raised);
+  border-left-color: var(--c-accent);
+}
+
+.you {
+  color: var(--c-accent);
+  font-weight: 600;
+}
+
+.gameLink {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px dotted var(--c-border-strong);
+}
+
+.gameLink:hover,
+.gameLink:focus-visible {
+  color: var(--c-accent);
+  border-bottom-color: var(--c-accent);
 }
 
 .badge {

@@ -3,6 +3,7 @@ import {
   type IAchievement,
   type IGameProgress,
   type IPlayerCard,
+  type IStandingSummary,
 } from '../api/endpoints.ts';
 import { playUnlockChime } from '../sound.ts';
 
@@ -20,6 +21,7 @@ export interface ILockedAchievement {
 }
 
 type TConnectionState = 'idle' | 'connecting' | 'live' | 'reconnecting';
+type TSnapshotState = 'idle' | 'loading' | 'ready' | 'failed';
 
 const MAX_TICKER_ENTRIES = 40;
 
@@ -27,12 +29,15 @@ let players = $state<IPlayerCard[]>([]);
 let ticker = $state<ITickerEntry[]>([]);
 let progress = $state<IGameProgress[]>([]);
 let locked = $state<Record<number, ILockedAchievement[]>>({});
+let standing = $state<IStandingSummary[]>([]);
 let unreadCount = $state(0);
 let connection = $state<TConnectionState>('idle');
+let status = $state<TSnapshotState>('idle');
 let flashing = $state<Set<number>>(new Set());
 
 let source: EventSource | null = null;
 let latestEventId = 0;
+let loading: Promise<void> | null = null;
 
 export const dashboard = {
   get players() {
@@ -44,37 +49,104 @@ export const dashboard = {
   get progress() {
     return progress;
   },
+  /** Collapsed library figures per account, from the snapshot. */
+  standingFor: (accountId: number) =>
+    standing.find((entry) => entry.accountId === accountId) ?? null,
   get unreadCount() {
     return unreadCount;
   },
   get connection() {
     return connection;
   },
+  /** Snapshot lifecycle, so any screen can render loading and error states. */
+  get status() {
+    return status;
+  },
+  /** The viewer's own RA account, or null before the snapshot lands. */
+  get primaryAccountId() {
+    return players.find((player) => player.isPrimary)?.accountId ?? null;
+  },
   lockedFor: (gameId: number) => locked[gameId] ?? [],
   isFlashing: (accountId: number) => flashing.has(accountId),
 };
 
-export async function loadSnapshot(): Promise<void> {
-  const snapshot = await dashboardApi.snapshot();
+/**
+ * Loads the snapshot and opens the stream, once per session.
+ *
+ * Ownership sits above the router (see `App.svelte`) rather than in the
+ * dashboard screen. When the screen owned it, navigating to any other route
+ * unmounted it and closed the EventSource — which would have made a live
+ * per-game view impossible, and already meant the catch-up badge went stale
+ * everywhere else.
+ *
+ * Idempotent: concurrent callers share the in-flight promise, and a stream that
+ * is already open is left alone.
+ */
+export function ensureDashboardLoaded(): Promise<void> {
+  if (loading) return loading;
 
-  players = snapshot.players;
-  progress = snapshot.gameProgress;
-  unreadCount = snapshot.unreadCount;
-  latestEventId = snapshot.latestEventId;
-  ticker = snapshot.recentAchievements.map((achievement) => ({
-    ...achievement,
-    eventId: achievement.id,
-  }));
+  status = 'loading';
+  loading = dashboardApi
+    .snapshot()
+    .then((snapshot) => {
+      players = snapshot.players;
+      progress = snapshot.gameProgress;
+      standing = snapshot.standing ?? [];
+      unreadCount = snapshot.unreadCount;
+      latestEventId = snapshot.latestEventId;
+      ticker = snapshot.recentAchievements.map((achievement) => ({
+        ...achievement,
+        eventId: achievement.id,
+      }));
+      status = 'ready';
+
+      // Only after the snapshot, so the stream resumes from its event id and
+      // nothing that lands in between is lost.
+      connectStream();
+    })
+    .catch((error: unknown) => {
+      status = 'failed';
+      // Cleared so a later visit can retry rather than resolving instantly to
+      // the same failure.
+      loading = null;
+      throw error;
+    });
+
+  return loading;
+}
+
+/**
+ * Drops everything on sign-out.
+ *
+ * Without this, a second user signing in on the same tab would briefly see the
+ * previous user's players and feed — the module-level state outlives the
+ * component tree.
+ */
+export function resetDashboard(): void {
+  disconnectStream();
+  players = [];
+  ticker = [];
+  progress = [];
+  standing = [];
+  locked = {};
+  unreadCount = 0;
+  status = 'idle';
+  flashing = new Set();
+  latestEventId = 0;
+  loading = null;
 }
 
 /**
  * Opens the stream from the snapshot's event id.
  *
+ * Private to this module: the lifecycle belongs to `ensureDashboardLoaded` and
+ * `resetDashboard`, so no screen can open or close it on its own.
+ *
  * Passing `since` closes the window between reading the snapshot and
  * subscribing: anything that lands in between is replayed rather than lost.
  * On later reconnects the browser sends `Last-Event-ID` by itself.
  */
-export function connectStream(): void {
+function connectStream(): void {
   if (source) return;
 
   connection = 'connecting';
@@ -98,7 +170,7 @@ export function connectStream(): void {
   );
 }
 
-export function disconnectStream(): void {
+function disconnectStream(): void {
   source?.close();
   source = null;
   connection = 'idle';
@@ -194,8 +266,4 @@ function flash(accountId: number): void {
 export async function acknowledgeCatchUp(): Promise<void> {
   const result = await dashboardApi.acknowledge();
   unreadCount = result.unreadCount;
-}
-
-export function setPlayers(next: IPlayerCard[]): void {
-  players = next;
 }

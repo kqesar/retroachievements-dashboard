@@ -9,6 +9,7 @@ import { openDatabase, type TDatabase } from '../db/index.ts';
 import { SseHub } from '../events/hub.ts';
 import { Poller } from '../poller/scheduler.ts';
 import { MockRaClient } from '../ra/mock-client.ts';
+import type { IRaClient } from '../ra/types.ts';
 
 /**
  * Integration-test harness.
@@ -57,15 +58,25 @@ export function testConfig(overrides: Partial<TConfig> = {}): TConfig {
     backfillChunkDays: 30,
     backfillMaxChunks: 48,
     eventsRetentionDays: 30,
+    gameCatalogueTtlHours: 24,
+    completionRefreshHours: 6,
+    consolesRefreshDays: 30,
     ...overrides,
   };
 }
 
-export async function createTestContext(overrides: Partial<TConfig> = {}): Promise<ITestContext> {
+/**
+ * `raClient` is overridable so a test can count outbound calls — the only way
+ * to prove a cache actually avoided one rather than merely returning the right
+ * body.
+ */
+export async function createTestContext(
+  overrides: Partial<TConfig> = {},
+  raClient: IRaClient = new MockRaClient(),
+): Promise<ITestContext> {
   const config = testConfig(overrides);
   const db = openDatabase(config.databasePath);
   const secretBox = new SecretBox(config.credentialsSecret);
-  const raClient = new MockRaClient();
   const hub = new SseHub();
   // `silent` keeps a failing assertion readable; the app still exercises every
   // log call, so a logger-shaped bug would still throw.

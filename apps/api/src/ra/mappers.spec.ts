@@ -132,6 +132,98 @@ describe('mapGameProgress', () => {
       earned: 0,
       total: 0,
       lockedAchievements: [],
+      achievements: [],
+    });
+  });
+
+  /*
+   * Field names and value shapes below were taken from a live
+   * API_GetGameInfoAndUserProgress response (game 355, Zelda: A Link to the
+   * Past), not from the documentation. Notably: this endpoint returns real
+   * numbers rather than the strings the achievement feed uses, and `Type` is
+   * null for roughly half of a real set.
+   */
+  describe('the game catalogue', () => {
+    const live = {
+      ID: 355,
+      Title: 'The Legend of Zelda: A Link to the Past',
+      ImageIcon: '/Images/059119.png',
+      ConsoleID: 3,
+      ConsoleName: 'SNES/Super Famicom',
+      NumDistinctPlayersCasual: 46353,
+      NumDistinctPlayersHardcore: 46353,
+      Achievements: {
+        '943': {
+          ID: 943,
+          Title: 'Bottled Up',
+          Description: 'Find a bottle',
+          Points: 2,
+          TrueRatio: 2,
+          Type: 'missable',
+          BadgeName: '001234',
+          NumAwarded: 39476,
+          NumAwardedHardcore: 21003,
+          DisplayOrder: 2,
+          DateEarned: '2025-08-15 15:49:10',
+          DateEarnedHardcore: '2025-08-15 15:49:10',
+        },
+        '962': {
+          ID: 962,
+          Title: 'Hidden Cave',
+          Description: 'Find the cave',
+          Points: 5,
+          TrueRatio: 8,
+          Type: null,
+          BadgeName: '005678',
+          NumAwarded: 14607,
+          NumAwardedHardcore: 8120,
+          DisplayOrder: 99,
+        },
+      },
+    };
+
+    it('reads the console, the player counts and the full catalogue', () => {
+      expect(mapGameProgress(355, live)).toMatchObject({
+        gameId: 355,
+        consoleId: 3,
+        consoleName: 'SNES/Super Famicom',
+        numDistinctPlayersCasual: 46353,
+        numDistinctPlayersHardcore: 46353,
+        earned: 1,
+        total: 2,
+      });
+    });
+
+    it('keeps every achievement, earned and locked alike', () => {
+      const { achievements } = mapGameProgress(355, live);
+
+      expect(achievements).toHaveLength(2);
+      expect(achievements[0]).toMatchObject({
+        achievementId: 943,
+        points: 2,
+        trueRatio: 2,
+        type: 'missable',
+        displayOrder: 2,
+        numAwarded: 39476,
+      });
+      expect(achievements[0]?.earnedHardcoreAt?.toISOString()).toBe('2025-08-15T15:49:10.000Z');
+      expect(achievements[1]).toMatchObject({
+        achievementId: 962,
+        type: null,
+        earnedAt: null,
+        earnedHardcoreAt: null,
+      });
+    });
+
+    it('collapses an unrecognised type to null rather than storing it', () => {
+      // A new upstream category must not leak into a typed column and reach
+      // the client as a filter value nothing can select.
+      const withUnknownType = {
+        ...live,
+        Achievements: { '1': { ID: 1, Type: 'time_trial', Title: 'X' } },
+      };
+
+      expect(mapGameProgress(355, withUnknownType).achievements[0]?.type).toBeNull();
     });
   });
 });

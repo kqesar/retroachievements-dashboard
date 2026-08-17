@@ -53,6 +53,21 @@ const configSchema = z.object({
   backfillChunkDays: z.coerce.number().int().positive().default(30),
   backfillMaxChunks: z.coerce.number().int().positive().default(48),
   eventsRetentionDays: z.coerce.number().int().positive().default(30),
+  /**
+   * How long a stored game catalogue is served without asking RetroAchievements
+   * again. A set's titles, points and types change only when its author edits
+   * it, so a day is generous; the player's own unlocks come from the local
+   * `achievements` table and are never subject to this.
+   */
+  gameCatalogueTtlHours: z.coerce.number().int().positive().default(24),
+  /**
+   * Minimum gap between two walks of an account's library. The walk is the most
+   * expensive call in the app, and its answer only moves when the player earns
+   * an award — so it is gated on new activity as well as on this interval.
+   */
+  completionRefreshHours: z.coerce.number().int().positive().default(6),
+  /** The console list changes only when RetroAchievements adds a platform. */
+  consolesRefreshDays: z.coerce.number().int().positive().default(30),
 });
 
 export type TConfig = z.infer<typeof configSchema>;
@@ -80,6 +95,9 @@ export function loadConfig(): TConfig {
     backfillChunkDays: process.env.BACKFILL_CHUNK_DAYS,
     backfillMaxChunks: process.env.BACKFILL_MAX_CHUNKS,
     eventsRetentionDays: process.env.EVENTS_RETENTION_DAYS,
+    gameCatalogueTtlHours: process.env.GAME_CATALOGUE_TTL_HOURS,
+    completionRefreshHours: process.env.COMPLETION_REFRESH_HOURS,
+    consolesRefreshDays: process.env.CONSOLES_REFRESH_DAYS,
   });
 
   if (!result.success) {

@@ -1,0 +1,301 @@
+.header {
+  display: flex;
+  gap: var(--sp-4);
+  align-items: flex-start;
+  margin-bottom: var(--sp-6);
+}
+
+.icon {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-md);
+  background: var(--c-surface-raised);
+  flex: 0 0 auto;
+}
+
+.identity {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.title {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-xl);
+  line-height: 1.2;
+}
+
+.subtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+/*
+ * The two links here are inline text, which WCAG 2.5.8 exempts from the target
+ * size rule — but this project holds itself to "no target under 24px" and is
+ * verified against it, so they are padded to the same floor as every button.
+ */
+.subtitle > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+.console {
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+}
+
+.statValue {
+  font-size: var(--fs-lg);
+  color: var(--c-text);
+}
+
+.statLabel {
+  font-size: var(--fs-xs);
+  color: var(--c-text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.statWarn .statValue {
+  color: var(--c-amber);
+}
+
+.gauge {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--c-surface-raised);
+  overflow: hidden;
+  margin-bottom: var(--sp-6);
+}
+
+.gaugeFill {
+  height: 100%;
+  background: var(--c-accent);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--c-border);
+  border-bottom: 1px solid var(--c-border);
+  margin-bottom: var(--sp-4);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.groupLabel {
+  font-size: var(--fs-xs);
+  color: var(--c-text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.chip {
+  background: none;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--c-text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-xs);
+  min-height: 24px;
+  padding: var(--sp-1) var(--sp-3);
+}
+
+.chip:hover {
+  color: var(--c-text);
+}
+
+.chipActive {
+  background: var(--c-accent-dim);
+  border-color: var(--c-accent);
+  color: var(--c-text);
+}
+
+.select {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  min-height: 24px;
+  padding: var(--sp-1) var(--sp-2);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/*
+ * The anti-scroll-jump contract lives here as much as in the markup.
+ *
+ * Row height must not depend on whether the achievement is unlocked: an unlock
+ * arriving over SSE flips `.itemEarned` on a row that may be far above the
+ * viewport, and any height change there would shove the reader's content. So
+ * the border is always 3px, the meta line always renders, and only colour and
+ * opacity move.
+ */
+.item {
+  display: flex;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-md);
+}
+
+.itemEarned {
+  border-left-color: var(--c-accent);
+}
+
+.badge {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  background: var(--c-surface-raised);
+  flex: 0 0 auto;
+}
+
+/* Locked badges are greyed the way RetroAchievements does it, so the list is
+   scannable at a glance without reading a single label. */
+.badgeLocked {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.itemTitle {
+  font-weight: 600;
+  font-size: var(--fs-sm);
+}
+
+.description {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--c-text-dim);
+  /* Reserved even when empty, so a locked row is exactly as tall as an
+     unlocked one. */
+  min-height: 1.25rem;
+}
+
+.tag {
+  border-radius: var(--radius-sm);
+  padding: 0 var(--sp-2);
+  border: 1px solid currentcolor;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tagMissable {
+  color: var(--c-amber);
+}
+
+.tagProgression {
+  color: var(--c-info);
+}
+
+.tagWin {
+  color: var(--c-accent);
+}
+
+.points {
+  color: var(--c-amber);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  align-self: center;
+}
+
+.pointsLocked {
+  color: var(--c-text-dim);
+}
+
+.notice {
+  padding: var(--sp-3);
+  border: 1px solid var(--c-amber-dim);
+  border-radius: var(--radius-md);
+  color: var(--c-amber);
+  font-size: var(--fs-sm);
+  margin-bottom: var(--sp-4);
+}
+
+.empty {
+  padding: var(--sp-8) var(--sp-4);
+  color: var(--c-text-dim);
+  text-align: center;
+}
+
+.external {
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--c-border-strong);
+}
+
+.external:hover,
+.external:focus-visible {
+  color: var(--c-accent);
+  border-bottom-color: var(--c-accent);
+}
+
+@media (max-width: 640px) {
+  .header {
+    gap: var(--sp-3);
+  }
+
+  .icon {
+    width: 48px;
+    height: 48px;
+  }
+}

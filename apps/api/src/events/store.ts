@@ -8,6 +8,7 @@ export const EVENT_TYPES = [
   'account.removed',
   'credentials.invalid',
   'poller.status',
+  'completion.updated',
 ] as const;
 
 export type TEventType = (typeof EVENT_TYPES)[number];

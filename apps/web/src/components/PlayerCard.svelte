@@ -1,8 +1,11 @@
 <script lang="ts">
 import type { IAchievement, IGameProgress, IPlayerCard } from '../lib/api/endpoints.ts';
+import { isLibraryPanelOpen, setLibraryPanelOpen } from '../lib/dashboard/library-panel.svelte.ts';
 import { n, rt, t } from '../lib/i18n/index.svelte.ts';
+import Link from '../lib/router/Link.svelte';
 import { dashboard } from '../lib/stores/dashboard.svelte.ts';
 import styles from './PlayerCard.module.css';
+import RaProfileLink from './RaProfileLink.svelte';
 
 interface IProps {
   player: IPlayerCard;
@@ -23,6 +26,15 @@ const percent = $derived(
 );
 
 const locked = $derived(progress ? dashboard.lockedFor(progress.gameId) : []);
+
+const standing = $derived(dashboard.standingFor(player.accountId));
+
+// One shared preference, so toggling one card moves every card at once.
+const libraryOpen = $derived(isLibraryPanelOpen());
+
+function persistLibraryOpen(event: Event): void {
+  setLibraryPanelOpen((event.currentTarget as HTMLDetailsElement).open);
+}
 </script>
 
 <article
@@ -45,7 +57,9 @@ const locked = $derived(progress ? dashboard.lockedFor(progress.gameId) : []);
     <div class={styles.identity}>
       <!-- h2: the card sits directly under the dashboard's h1, and the ticker
            beside it is an h2 too. h3 here skipped a level. -->
-      <h2 class={styles.name}>{player.displayName ?? player.username}</h2>
+      <h2 class={styles.name}>
+        <RaProfileLink username={player.username} label={player.displayName} />
+      </h2>
       <span class="{styles.rank} numeric">
         {#if player.rank}
           #{n(player.rank)}{#if player.totalRanked}&nbsp;/&nbsp;{n(player.totalRanked)}{/if}
@@ -78,7 +92,14 @@ const locked = $derived(progress ? dashboard.lockedFor(progress.gameId) : []);
   {#if progress}
     <div class={styles.game}>
       <div class={styles.gameTitle}>
-        <span class={styles.gameName}>{progress.gameTitle}</span>
+        <!-- Internal, always: our per-game view is richer than RA's. The one
+             link out to RetroAchievements lives on that page. -->
+        <Link
+          href="/player/{player.accountId}/game/{progress.gameId}"
+          class={styles.gameName}
+        >
+          {progress.gameTitle}
+        </Link>
         <span class="numeric">{progress.earned}&nbsp;/&nbsp;{progress.total}</span>
       </div>
       <div
@@ -108,6 +129,36 @@ const locked = $derived(progress ? dashboard.lockedFor(progress.gameId) : []);
         </details>
       {/if}
     </div>
+  {/if}
+
+  {#if standing}
+    <!--
+      A native <details>: the open/closed state is remembered per browser, and
+      the summary line alone answers the question most of the time. Full
+      per-console detail lives on /library rather than inflating every card.
+    -->
+    <details class={styles.library} open={libraryOpen} ontoggle={persistLibraryOpen}>
+      <summary class={styles.librarySummary}>
+        <span>{t('library_title')}</span>
+        <!--
+          U+FE0E forces text presentation: without it the hourglass renders as a
+          colour emoji next to two monochrome glyphs, which reads as a mistake.
+          The glyphs are decorative — the meaning is in the .sr-only words.
+        -->
+        <span class="{styles.libraryFigures} numeric">
+          {n(standing.mastered)}<span aria-hidden="true">&nbsp;★&#xFE0E;</span><span class="sr-only"
+            >&nbsp;{t('library_mastered')}</span
+          >
+          · {n(standing.beaten)}<span aria-hidden="true">&nbsp;⚔&#xFE0E;</span><span class="sr-only"
+            >&nbsp;{t('library_beaten')}</span
+          >
+          · {n(standing.inProgress)}<span aria-hidden="true">&nbsp;⧗&#xFE0E;</span><span
+            class="sr-only">&nbsp;{t('library_in_progress')}</span
+          >
+        </span>
+      </summary>
+      <Link href="/library" class={styles.libraryLink}>{t('library_see_all')}</Link>
+    </details>
   {/if}
 
   {#if lastAchievement}

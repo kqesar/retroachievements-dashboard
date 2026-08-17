@@ -3,6 +3,16 @@
 #
 #   docker compose pull && docker compose up -d
 
+# Docker's json-file driver is UNBOUNDED by default: on a VPS that is a disk
+# that fills up months later, silently, with no other symptom. 10 MB x 3 caps
+# each service at 30 MB — plenty to debug an incident, nothing next to the 2 GB
+# budget. Applied per service because Compose has no global default.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
 services:
   api:
     image: ghcr.io/kqesar/ra-dashboard-api:latest
@@ -26,6 +36,9 @@ services:
       BACKFILL_CHUNK_DAYS: ${BACKFILL_CHUNK_DAYS:-30}
       BACKFILL_MAX_CHUNKS: ${BACKFILL_MAX_CHUNKS:-48}
       EVENTS_RETENTION_DAYS: ${EVENTS_RETENTION_DAYS:-30}
+      GAME_CATALOGUE_TTL_HOURS: ${GAME_CATALOGUE_TTL_HOURS:-24}
+      COMPLETION_REFRESH_HOURS: ${COMPLETION_REFRESH_HOURS:-6}
+      CONSOLES_REFRESH_DAYS: ${CONSOLES_REFRESH_DAYS:-30}
     secrets:
       - admin_password
       - session_secret
@@ -40,6 +53,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    logging: *default-logging
     mem_limit: 256m
     cpus: 0.75
     healthcheck:
@@ -73,6 +87,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    logging: *default-logging
     mem_limit: 64m
     cpus: 0.25
 

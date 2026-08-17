@@ -72,6 +72,7 @@ entirely, and means a revoked key affects only its owner. See
 | `/index.html` | web nginx | `no-cache`; it points at the current asset hashes |
 | deep links (`/catch-up`) | web nginx | `try_files … /index.html` SPA fallback |
 | `/api/*` | api container | Proxied through web nginx, same origin |
+| `/api/games/:id` | api container | Read-through cache; hits SQLite, falls back to RetroAchievements |
 | `/api/stream` | api container | Buffering off, 1 h read timeout |
 
 Same origin end to end is what allows `SameSite=Strict` session cookies. The
@@ -90,13 +91,13 @@ apps/api/src/
   ra/              IRaClient port · HTTP + mock implementations · mappers
   poller/          tiers, backfill, key pool, token bucket, ingest, scheduler
   events/          append-only log + SSE hub
-  dashboard/       read queries
+  dashboard/       read queries, including the per-game catalogue join
   routes/          HTTP surface only, thin
 
 apps/web/src/
   lib/api/         fetch wrapper + typed endpoints
   lib/router/      ~50-line router with guards and lazy routes
-  lib/stores/      runes state fed by SSE
+  lib/stores/      runes state fed by SSE, owned by App.svelte
   lib/i18n/        home-grown, backed by native Intl
   components/      + colocated *.module.css
   routes/          one file per screen
@@ -108,6 +109,33 @@ tests target.
 
 The `IRaClient` port (`ra/types.ts`) is the seam that makes `RA_MOCK=true`
 total: the whole real-time path can be developed without a single outbound call.
+
+## The game catalogue is cached, not fetched per view
+
+The per-game screen needs a game's **whole** achievement list, locked entries
+included — something the dashboard never stored, since `achievements` only ever
+held unlocks.
+
+Rather than proxy RetroAchievements on every page view, the catalogue is
+persisted in `games` / `game_achievements` and served from SQLite. The data
+costs no extra outbound call: the poller already fetches
+`GetGameInfoAndUserProgress` whenever a tracked account unlocks something, and
+used to keep two counters out of it and discard the rest.
+
+Consequences worth stating:
+
+- A game nobody has touched recently has no catalogue. The route fetches it once
+  on demand, with the viewer's own key, and persists it — so the next visitor,
+  for any tracked player, pays nothing.
+- Nothing about a game is fetched in the background: the poller only refreshes
+  game data while a dashboard is open, and the route only on a page view. See
+  [polling-and-dormancy.md](./polling-and-dormancy.md) for the rule that
+  separates history (always polled) from snapshots (fetched on access).
+- That on-demand call draws from the **poller's** token bucket
+  (`Poller.tryConsumeBudget`). A second limiter on the same per-key quota would
+  let the two overshoot it together.
+- When the refresh cannot run, the stored rows are returned with `stale: true`.
+  A slightly old list beats an error page, provided the UI can say which it is.
 
 ## Resource budget
 

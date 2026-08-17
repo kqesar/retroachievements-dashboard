@@ -1,0 +1,22 @@
+.link {
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  border-bottom: 1px dotted var(--c-border-strong);
+}
+
+.link:hover,
+.link:focus-visible {
+  color: var(--c-accent);
+  border-bottom-color: var(--c-accent);
+}
+
+/*
+ * The glyph is aria-hidden, so it must not be the only cue: the accessible
+ * name already carries "opens in new tab" via the .sr-only span.
+ */
+.external {
+  margin-left: 0.15em;
+  font-size: 0.85em;
+  vertical-align: baseline;
+}

@@ -1,0 +1,162 @@
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  align-items: flex-end;
+  margin-bottom: var(--sp-4);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.groupLabel {
+  font-size: var(--fs-xs);
+  color: var(--c-text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.chips {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.chip {
+  background: none;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--c-text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-xs);
+  min-height: 24px;
+  padding: var(--sp-1) var(--sp-3);
+}
+
+.chip:hover {
+  color: var(--c-text);
+}
+
+.chipActive {
+  background: var(--c-accent-dim);
+  border-color: var(--c-accent);
+  color: var(--c-text);
+}
+
+.select {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  min-height: 24px;
+  padding: var(--sp-1) var(--sp-2);
+}
+
+/* The table is the one element that can legitimately exceed the viewport on a
+   phone, so it scrolls inside its own box rather than pushing the page wide. */
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.table th,
+.table td {
+  padding: var(--sp-2) var(--sp-3);
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.table thead th {
+  color: var(--c-text-dim);
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.console {
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.consoleIcon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.totals td {
+  border-top: 1px solid var(--c-border-strong);
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.zero {
+  color: var(--c-text-dim);
+}
+
+.legend {
+  margin-top: var(--sp-4);
+  padding: var(--sp-3);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.legend dl {
+  margin: 0 0 var(--sp-2);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--sp-1) var(--sp-3);
+}
+
+.legend dt {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.legend dd {
+  margin: 0;
+}
+
+.caveat {
+  margin: 0;
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--c-border);
+}
+
+.notice {
+  padding: var(--sp-3);
+  border: 1px solid var(--c-amber-dim);
+  border-radius: var(--radius-md);
+  color: var(--c-amber);
+  font-size: var(--fs-sm);
+  margin-bottom: var(--sp-4);
+}
+
+.empty {
+  padding: var(--sp-8) var(--sp-4);
+  color: var(--c-text-dim);
+  text-align: center;
+}

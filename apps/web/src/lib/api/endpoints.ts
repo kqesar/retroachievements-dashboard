@@ -94,13 +94,41 @@ export interface IGameProgress {
   updatedAt: number;
 }
 
+/** Collapsed library line on a player card; both modes folded together. */
+export interface IStandingSummary {
+  accountId: number;
+  mastered: number;
+  beaten: number;
+  inProgress: number;
+}
+
 export interface ISnapshot {
   players: IPlayerCard[];
   recentAchievements: IAchievement[];
   gameProgress: IGameProgress[];
+  standing: IStandingSummary[];
   latestEventId: number;
   readMarker: number;
   unreadCount: number;
+}
+
+export interface IConsoleStanding {
+  consoleId: number;
+  consoleName: string;
+  iconUrl: string | null;
+  masteredHardcore: number;
+  beatenHardcore: number;
+  inProgressHardcore: number;
+  masteredSoftcore: number;
+  beatenSoftcore: number;
+  inProgressSoftcore: number;
+  games: number;
+}
+
+export interface IAccountStanding {
+  rows: IConsoleStanding[];
+  /** Null until the first library walk completes. */
+  syncedAt: number | null;
 }
 
 export interface ISubscription {
@@ -134,6 +162,58 @@ export const dashboardApi = {
       method: 'POST',
       body: { upToEventId },
     }),
+
+  completion: (accountId: number) =>
+    request<IAccountStanding>(`/dashboard/completion?accountId=${accountId}`),
+};
+
+/** RetroAchievements' own classification; null for the unclassified majority. */
+export type TAchievementType = 'progression' | 'win_condition' | 'missable' | null;
+
+export interface IGameSummary {
+  gameId: number;
+  title: string;
+  icon: string | null;
+  consoleId: number | null;
+  consoleName: string | null;
+  numAchievements: number;
+  numDistinctPlayersCasual: number;
+  numDistinctPlayersHardcore: number;
+  updatedAt: number;
+}
+
+export interface IGameAchievement {
+  achievementId: number;
+  title: string;
+  description: string;
+  points: number;
+  trueRatio: number;
+  badgeName: string | null;
+  type: TAchievementType;
+  /** RetroAchievements' own order. The screen freezes it; see GameDetail. */
+  displayOrder: number;
+  numAwarded: number;
+  numAwardedHardcore: number;
+  earnedAt: number | null;
+  earnedHardcoreAt: number | null;
+}
+
+export interface IGameDetail {
+  game: IGameSummary;
+  player: {
+    accountId: number;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+  };
+  achievements: IGameAchievement[];
+  /** True when RetroAchievements could not be reached and this is cached data. */
+  stale: boolean;
+}
+
+export const gamesApi = {
+  detail: (gameId: number, accountId: number) =>
+    request<IGameDetail>(`/games/${gameId}?accountId=${accountId}`),
 };
 
 export const subscriptionsApi = {

@@ -118,6 +118,63 @@ Anything that lands between the two is replayed rather than lost. Without the
   themselves are never purged** — the event log is a delivery mechanism, the
   achievement table is the history.
 
+## One stream per tab, owned above the router
+
+The `EventSource` is opened by **`App.svelte`**, not by a screen. It used to be
+opened and closed by `Dashboard.svelte`'s lifecycle, which meant navigating
+anywhere else silently killed real time — and made a live per-game view
+impossible.
+
+Ownership therefore sits above the router: `ensureDashboardLoaded()` is
+idempotent, `resetDashboard()` runs on sign-out. That reset is not cosmetic —
+the store is module state that outlives the component tree, so without it a
+second user signing in on the same tab would briefly see the previous user's
+players and feed.
+
+## The per-game view updates without moving the viewport
+
+The per-game screen (`/player/:accountId/game/:gameId`) never refetches on an
+unlock. It merges `dashboard.ticker` entries matching its `(account, game)` pair
+into the loaded catalogue by achievement id — the `achievement.unlocked` payload
+already carries `achievementId`, `gameId`, `hardcore` and `earnedAt`.
+
+Not moving the reader's viewport is a contract, and it is spread across four
+places on purpose:
+
+| Rule | Where it is enforced |
+|---|---|
+| An unlock must never reorder the list | `lib/dashboard/game-filters.ts` sorts on `displayOrder` by default, and every comparator breaks ties on it so the order is total |
+| A row must not change height when it unlocks | `GameDetail.module.css`: the accent border is always 3px, the meta line always renders with a `min-height` |
+| Svelte must patch, not rebuild | `{#each … (achievement.achievementId)}` |
+| Nothing may scroll or steal focus | the unlock is announced through a visually hidden `aria-live="polite"` region; there is no `scrollIntoView` anywhere on the screen |
+
+The one sort that *does* reorder on an unlock is "by unlock date", which the
+user has to select explicitly.
+
+## Separating your unlocks from everyone else's
+
+The feed carries every account the viewer follows, but exactly one of them is
+theirs: `subscriptions.is_primary`, surfaced as `IPlayerCard.isPrimary`. That
+flag is all the client needs, so the `[ All | Mine | Others ]` control in
+`components/EventTicker.svelte` is **purely client-side** — no extra endpoint,
+no change to the event payload.
+
+Two decisions worth keeping:
+
+- **The filter applies to the derived view, never to the store.** The 40-entry
+  cap stays global, so the browser's memory bound is unaffected by the filter.
+  The visible consequence: while other players are busy, "Mine" can look empty
+  even though nothing was lost — those unlocks are simply older than the last 40
+  events. `/history` is the unbounded view, and its empty state says so.
+- **Ownership is never signalled by colour alone.** The accent bar is paired
+  with a "you" label in the metadata (WCAG 1.4.1). The accent border is declared
+  transparent on every row so switching filters cannot shift the layout.
+
+When `isPrimary` is unknown — before the snapshot lands, or for a user who
+follows other players without having linked their own account — nothing can be
+claimed as "mine", so `filterByOwnership` returns the unfiltered list. Hiding
+the feed in that state would read as data loss.
+
 ## Why no Redis
 
 The hub is in-process. A single API instance is the design, and a broker would
