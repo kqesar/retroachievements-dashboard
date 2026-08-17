@@ -102,7 +102,7 @@ TLS terminates at the host nginx. The application publishes a single port bound 
 
 | Header | Value | Set by |
 |---|---|---|
-| `Content-Security-Policy` | `default-src 'self'`, no `unsafe-inline` | API (helmet) + nginx for the SPA |
+| `Content-Security-Policy` | `default-src 'self'`, no `unsafe-inline`; `img-src` also allows `media.retroachievements.org` (badges, game icons) and `static.retroachievements.org` (console icons) | API (helmet) + nginx for the SPA |
 | `X-Frame-Options` | `DENY` | API |
 | `Referrer-Policy` | `no-referrer` | API |
 | `X-Content-Type-Options` | `nosniff` | API |

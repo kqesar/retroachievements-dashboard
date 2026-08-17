@@ -1,7 +1,20 @@
 import { Agent, request as undiciRequest } from 'undici';
 import { RaApiError } from './errors.ts';
-import { mapAchievement, mapGameProgress, mapUserSummary } from './mappers.ts';
-import type { IRaAchievement, IRaClient, IRaGameProgress, IRaUserSummary } from './types.ts';
+import {
+  mapAchievement,
+  mapCompletionPage,
+  mapConsoles,
+  mapGameProgress,
+  mapUserSummary,
+} from './mappers.ts';
+import type {
+  IRaAchievement,
+  IRaClient,
+  IRaCompletionPage,
+  IRaConsole,
+  IRaGameProgress,
+  IRaUserSummary,
+} from './types.ts';
 
 const BASE_URL = 'https://retroachievements.org/API';
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -104,6 +117,30 @@ export class HttpRaClient implements IRaClient {
     });
 
     return mapGameProgress(gameId, raw);
+  }
+
+  async getUserCompletionProgress(
+    username: string,
+    apiKey: string,
+    offset: number,
+    count: number,
+  ): Promise<IRaCompletionPage> {
+    const raw = await this.#get<unknown>('API_GetUserCompletionProgress.php', {
+      u: username,
+      y: apiKey,
+      // 500 is the upstream ceiling; asking for more silently returns 500.
+      c: String(Math.min(Math.max(count, 1), 500)),
+      o: String(Math.max(offset, 0)),
+    });
+
+    return mapCompletionPage(raw);
+  }
+
+  async getConsoles(apiKey: string): Promise<IRaConsole[]> {
+    // g=1 drops Hubs and Events, which are not consoles and would pollute a
+    // per-console tally; a=1 drops systems RetroAchievements has retired.
+    const raw = await this.#get<unknown>('API_GetConsoleIDs.php', { y: apiKey, g: '1', a: '1' });
+    return mapConsoles(raw);
   }
 
   async #get<T>(endpoint: string, params: Record<string, string>): Promise<T> {

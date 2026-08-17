@@ -21,6 +21,7 @@ async function handleLogout(): Promise<void> {
     <nav class={styles.nav} aria-label={t('nav_dashboard')}>
       <Link href="/" class={styles.navLink}>{t('nav_dashboard')}</Link>
       <Link href="/catch-up" class={styles.navLink}>{t('nav_catch_up')}</Link>
+      <Link href="/library" class={styles.navLink}>{t('nav_library')}</Link>
       <Link href="/history" class={styles.navLink}>{t('nav_history')}</Link>
       <Link href="/settings" class={styles.navLink}>{t('nav_settings')}</Link>
     </nav>

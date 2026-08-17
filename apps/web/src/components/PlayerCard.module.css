@@ -187,3 +187,45 @@
   font-size: var(--fs-xs);
   color: var(--c-text-muted);
 }
+
+.library {
+  border-top: 1px solid var(--c-border);
+  padding-top: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+
+.librarySummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  cursor: pointer;
+  color: var(--c-text-muted);
+  /* Keeps the disclosure control at the project's 24px target floor. */
+  min-height: 24px;
+}
+
+.librarySummary:hover {
+  color: var(--c-text);
+}
+
+.libraryFigures {
+  color: var(--c-text);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.libraryLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin-top: var(--sp-1);
+  color: var(--c-accent);
+  font-size: var(--fs-xs);
+  text-decoration: none;
+}
+
+.libraryLink:hover,
+.libraryLink:focus-visible {
+  text-decoration: underline;
+}

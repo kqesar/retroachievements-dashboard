@@ -128,4 +128,88 @@ export const MIGRATIONS: readonly string[] = [
     updated_at         INTEGER NOT NULL
   );
   `,
+
+  // 2 — the game catalogue behind the per-game achievement view
+  `
+  -- A game's achievement list is identical for everybody, so it is stored once
+  -- and shared, exactly like ra_accounts. Ten players on the same game produce
+  -- one catalogue, not ten.
+  CREATE TABLE games (
+    game_id                       INTEGER PRIMARY KEY,
+    title                         TEXT    NOT NULL,
+    icon                          TEXT,
+    console_id                    INTEGER,
+    console_name                  TEXT,
+    num_achievements              INTEGER NOT NULL DEFAULT 0,
+    -- Denominator for the rarity percentage shown next to each achievement.
+    num_distinct_players_casual   INTEGER NOT NULL DEFAULT 0,
+    num_distinct_players_hardcore INTEGER NOT NULL DEFAULT 0,
+    updated_at                    INTEGER NOT NULL
+  );
+
+  CREATE TABLE game_achievements (
+    game_id              INTEGER NOT NULL REFERENCES games(game_id) ON DELETE CASCADE,
+    ra_achievement_id    INTEGER NOT NULL,
+    title                TEXT    NOT NULL,
+    description          TEXT    NOT NULL DEFAULT '',
+    points               INTEGER NOT NULL DEFAULT 0,
+    true_ratio           INTEGER NOT NULL DEFAULT 0,
+    badge_name           TEXT,
+    -- RetroAchievements sends 'progression', 'win_condition', 'missable' or
+    -- null. Left unconstrained on purpose: a CHECK would turn a new upstream
+    -- category into a failed ingest rather than an unfiltered row.
+    type                 TEXT,
+    display_order        INTEGER NOT NULL DEFAULT 0,
+    num_awarded          INTEGER NOT NULL DEFAULT 0,
+    num_awarded_hardcore INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (game_id, ra_achievement_id)
+  );
+
+  -- "Which of this game's achievements has this account unlocked?" The existing
+  -- idx_achievements_account_earned is ordered by date, so it cannot serve a
+  -- lookup by game without scanning the account's whole history.
+  CREATE INDEX idx_achievements_account_game ON achievements(ra_account_id, game_id);
+  `,
+
+  // 3 — per-console library standing
+  `
+  -- Global, near-static reference (~55 game systems). A console belongs to
+  -- nobody, so it is fetched once with whichever key is at hand and shared.
+  CREATE TABLE consoles (
+    console_id     INTEGER PRIMARY KEY,
+    name           TEXT    NOT NULL,
+    icon_url       TEXT,
+    is_game_system INTEGER NOT NULL DEFAULT 1,
+    active         INTEGER NOT NULL DEFAULT 1,
+    updated_at     INTEGER NOT NULL
+  );
+
+  -- One row per (account, game) with the award RetroAchievements granted.
+  -- This cannot be derived from game_progress: "beaten" is an award computed by
+  -- RetroAchievements from the progression and win-condition achievements, not
+  -- a ratio of counters.
+  CREATE TABLE account_completion (
+    ra_account_id          INTEGER NOT NULL REFERENCES ra_accounts(id) ON DELETE CASCADE,
+    game_id                INTEGER NOT NULL,
+    title                  TEXT    NOT NULL,
+    icon                   TEXT,
+    console_id             INTEGER NOT NULL,
+    console_name           TEXT    NOT NULL,
+    max_possible           INTEGER NOT NULL DEFAULT 0,
+    num_awarded            INTEGER NOT NULL DEFAULT 0,
+    num_awarded_hardcore   INTEGER NOT NULL DEFAULT 0,
+    -- 'mastered' | 'completed' | 'beaten-hardcore' | 'beaten-softcore' | NULL.
+    -- A single *highest* award, not a set: a mastered game is not also counted
+    -- as beaten. Left unconstrained so a new upstream award kind stores rather
+    -- than fails the sync.
+    highest_award_kind     TEXT,
+    highest_award_date     INTEGER,
+    most_recent_award_date INTEGER,
+    updated_at             INTEGER NOT NULL,
+    PRIMARY KEY (ra_account_id, game_id)
+  );
+  CREATE INDEX idx_account_completion_console ON account_completion(ra_account_id, console_id);
+
+  ALTER TABLE ra_accounts ADD COLUMN completion_synced_at INTEGER;
+  `,
 ];

@@ -27,8 +27,20 @@ export const ROUTES: readonly IRoute[] = [
     requiresAuth: true,
   },
   {
+    // Per-game achievement list, scoped to one tracked account: the same game
+    // reads differently for each player, so the account is part of the address.
+    path: '/player/:accountId/game/:gameId',
+    load: () => import('../../routes/GameDetail.svelte'),
+    requiresAuth: true,
+  },
+  {
     path: '/catch-up',
     load: () => import('../../routes/CatchUp.svelte'),
+    requiresAuth: true,
+  },
+  {
+    path: '/library',
+    load: () => import('../../routes/Library.svelte'),
     requiresAuth: true,
   },
   {

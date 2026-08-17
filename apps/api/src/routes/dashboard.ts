@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import { getAccountStanding, listStandingSummaries } from '../dashboard/completion-queries.ts';
 import {
   listAchievements,
   listGameProgress,
@@ -31,10 +32,40 @@ export function dashboardRoutes(db: TDatabase): FastifyPluginAsync {
         players: listPlayerCards(db, userId),
         recentAchievements: listAchievements(db, userId, { limit: 30 }),
         gameProgress: listGameProgress(db, userId),
+        // Folded into the snapshot so a player card needs no second request for
+        // its collapsed library line.
+        standing: listStandingSummaries(db, userId),
         latestEventId: latestEventId(db),
         readMarker: getReadMarker(db, userId),
         unreadCount: countUnread(db, userId),
       };
+    });
+
+    /**
+     * Per-console library standing for one followed account.
+     *
+     * Reads only local rows — the walk that fills them is the poller's job, on
+     * its own cadence. `syncedAt` is null until the first walk completes, which
+     * the UI shows as "not imported yet" rather than as an empty library.
+     */
+    app.get('/completion', async (request, reply) => {
+      const userId = request.user?.id ?? 0;
+
+      const parsed = z
+        .object({ accountId: z.coerce.number().int().positive() })
+        .safeParse(request.query);
+      if (!parsed.success) return reply.code(400).send({ message: 'Invalid account id' });
+
+      // Same rule as everywhere else: an account the caller does not follow is
+      // indistinguishable from one that does not exist.
+      const follows = db
+        .prepare(
+          'SELECT 1 AS ok FROM subscriptions WHERE dashboard_user_id = ? AND ra_account_id = ?',
+        )
+        .get(userId, parsed.data.accountId) as { ok: number } | undefined;
+      if (!follows) return reply.code(404).send({ message: 'Unknown account' });
+
+      return getAccountStanding(db, parsed.data.accountId);
     });
 
     app.get('/history', async (request, reply) => {

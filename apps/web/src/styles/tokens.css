@@ -84,6 +84,23 @@ body {
 }
 
 /*
+ * Visible to assistive technology only. `clip-path` over the legacy `clip`
+ * hack, and a 1px box rather than `display: none` — the latter removes the text
+ * from the accessibility tree entirely, which defeats the purpose.
+ */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
  * Accessibility override: !important is required here. This block must beat
  * every component-level animation, including ones declared later with higher
  * specificity, otherwise a user who asked for reduced motion still gets it.

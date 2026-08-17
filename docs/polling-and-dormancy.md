@@ -140,3 +140,62 @@ repeated TLS handshakes cost more than the requests themselves.
 | `SEED_WINDOW_DAYS` | Look-back when first tracking an account | 30 |
 | `BACKFILL_CHUNK_DAYS` | Size of each gap-filling window | 30 |
 | `BACKFILL_MAX_CHUNKS` | Loop guard on a single backfill | 48 |
+| `GAME_CATALOGUE_TTL_HOURS` | Reuse window for a stored game catalogue | 24 |
+| `COMPLETION_REFRESH_HOURS` | Minimum gap between two library walks | 6 |
+| `CONSOLES_REFRESH_DAYS` | Reuse window for the console reference list | 30 |
+
+## History is polled always; snapshots only on access
+
+One distinction governs what the poller spends:
+
+**The achievement feed is history.** `GetAchievementsEarnedBetween` is the only
+call that recovers something which would otherwise be lost — a window that
+closes with nobody connected can never be re-opened. It therefore runs on every
+due poll, watched or not. That *is* the catch-up promise.
+
+**Everything else is a snapshot of current state**: game progress and the
+achievement catalogue, points and rank, the per-console library standing. Not
+fetching a snapshot loses nothing at all — the next fetch returns the current
+truth. So none of it is paid for unless someone is actually looking, which is
+what `isWatched` means: at least one open dashboard displaying that account.
+
+Two consequences worth knowing:
+
+- An account nobody watches costs exactly **one call per due poll**, down from
+  up to seven. On a 2 GB box with a handful of tracked players, that is the
+  difference between a quiet background loop and a steady quota drain.
+- Because `#refreshTouchedGames` only fires when a *new* achievement lands,
+  gating it would have left a dashboard opened after a quiet spell showing a
+  stale gauge. So **opening a profile queues exactly one game refresh**
+  (`#staleOnOpen`), spent at that account's next due poll. Re-opening within the
+  poll interval re-queues it rather than firing again — a reload loop cannot
+  become a request loop.
+
+The per-game screen follows the same rule from the other side: its catalogue is
+refreshed on the HTTP route, when someone opens that game, and never in the
+background.
+
+## The library walk
+
+`API_GetUserCompletionProgress` is the only endpoint that reports whether a game
+was **beaten** or **mastered** — an award RetroAchievements computes, not a
+ratio the dashboard could derive (see [data-model.md](./data-model.md)). It is
+also the only call that scales with a player's whole library rather than with a
+time window, so it gets its own budget rules.
+
+| Guard | Value | Why |
+|---|---|---|
+| Never synced | always runs | A new account has nothing to show otherwise |
+| Activity gate | `last_achievement_at > completion_synced_at` | Without a new unlock the answer cannot have moved |
+| Interval | `COMPLETION_REFRESH_HOURS` (6) | Bounds how often an *active* player is re-walked |
+| Page ceiling | 4 pages of 500 | Same reflex as `MAX_GAMES_PER_POLL`: one poll must not become a burst |
+| Watched | only while a dashboard is open | Same rule as every other snapshot — see below |
+
+Cost in practice: a 2 000-game library is four calls every six hours **while the
+player is earning achievements**, and zero calls otherwise. A truncated walk
+resumes on the next poll rather than being retried immediately.
+
+The console reference list (`API_GetConsoleIDs`) rides along: one call every
+`CONSOLES_REFRESH_DAYS` (30), because a console only appears when
+RetroAchievements adds a platform. It is global data, so whichever key is at
+hand serves — and it is shared by every account.

@@ -12,6 +12,7 @@ import type { IRaClient } from './ra/types.ts';
 import { authRoutes } from './routes/auth.ts';
 import { credentialsRoutes } from './routes/credentials.ts';
 import { dashboardRoutes } from './routes/dashboard.ts';
+import { gameRoutes } from './routes/games.ts';
 import { streamRoutes } from './routes/stream.ts';
 import { subscriptionRoutes } from './routes/subscriptions.ts';
 
@@ -81,7 +82,14 @@ export async function buildApp(deps: IAppDeps): Promise<FastifyInstance> {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'"],
-        imgSrc: ["'self'", 'https://media.retroachievements.org', 'data:'],
+        // Two distinct hosts: badges and game icons live on media.*, console icons
+        // on static.*. Missing one fails silently — the image just never renders.
+        imgSrc: [
+          "'self'",
+          'https://media.retroachievements.org',
+          'https://static.retroachievements.org',
+          'data:',
+        ],
         connectSrc: ["'self'"],
         frameAncestors: ["'none'"],
         objectSrc: ["'none'"],
@@ -113,6 +121,9 @@ export async function buildApp(deps: IAppDeps): Promise<FastifyInstance> {
     prefix: '/api/subscriptions',
   });
   await app.register(dashboardRoutes(db), { prefix: '/api/dashboard' });
+  await app.register(gameRoutes(db, secretBox, raClient, poller, config), {
+    prefix: '/api/games',
+  });
   await app.register(streamRoutes(db, hub, poller), { prefix: '/api/stream' });
 
   app.get('/api/health', async () => ({
