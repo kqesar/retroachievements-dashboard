@@ -32,6 +32,29 @@ describe('auth routes', () => {
     expect(cookie?.value).toContain('.');
   });
 
+  // The client keeps whatever /login returns as its session user, so any field
+  // /me carries and /login drops reads as `undefined` until the next reload.
+  // That is how the onboarding guard came to skip users with no RA key: it
+  // compared `undefined === 'missing'`. Comparing the two payloads catches the
+  // whole class, where a partial matcher on either one does not.
+  it('returns the same session shape from /login and /me', async () => {
+    const login = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: TEST_ADMIN,
+    });
+
+    const cookie = login.cookies.find((entry) => entry.name === SESSION_COOKIE);
+    const me = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { cookie: `${SESSION_COOKIE}=${cookie?.value}` },
+    });
+
+    expect(login.json()).toEqual(me.json());
+    expect(login.json()).toHaveProperty('raKeyStatus', 'missing');
+  });
+
   it('rejects a wrong password without revealing whether the login exists', async () => {
     const unknownUser = await ctx.app.inject({
       method: 'POST',

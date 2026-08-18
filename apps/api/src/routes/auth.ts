@@ -27,6 +27,7 @@ interface IUserRow {
   passwordHash: string;
   role: 'admin' | 'user';
   mustChangePassword: number;
+  raKeyStatus: 'missing' | 'valid' | 'invalid';
 }
 
 export function authRoutes(db: TDatabase): FastifyPluginAsync {
@@ -48,7 +49,8 @@ export function authRoutes(db: TDatabase): FastifyPluginAsync {
         const user = db
           .prepare(
             `SELECT id, login, password_hash AS passwordHash, role,
-                    must_change_password AS mustChangePassword
+                    must_change_password AS mustChangePassword,
+                    ra_key_status AS raKeyStatus
                FROM dashboard_users WHERE login = ?`,
           )
           .get(login) as IUserRow | undefined;
@@ -85,11 +87,16 @@ export function authRoutes(db: TDatabase): FastifyPluginAsync {
         app.setSessionCookie(reply, token);
         request.log.info({ userId: user.id }, 'login succeeded');
 
+        // Must stay shape-identical to what /auth/me returns: the client stores
+        // this as its session user, and the onboarding guard reads raKeyStatus
+        // off it. Omitting a field here leaves the guard comparing against
+        // `undefined`, which silently evaluates to "nothing to do".
         return {
           id: user.id,
           login: user.login,
           role: user.role,
           mustChangePassword: user.mustChangePassword === 1,
+          raKeyStatus: user.raKeyStatus,
         };
       },
     );
