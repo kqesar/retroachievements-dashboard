@@ -88,6 +88,31 @@ report_config_drift() {
   say '  apply it with: git pull'
 }
 
+# GHCR answers "unauthorized" both for a private package and for one that does
+# not exist, so a first install against private images fails with an error that
+# reads like a typo in the image name. Name the likely cause instead.
+compose_pull() {
+  local status=0
+  docker compose pull "$@" || status=$?
+  [ "$status" -eq 0 ] && return 0
+
+  say ''
+  say 'the registry refused the pull.'
+  say 'the images are private while the repository is, so this machine needs its'
+  say 'own read-only credential:'
+  say ''
+  say '  1. create a classic PAT scoped to read:packages only:'
+  say '     https://github.com/settings/tokens/new?scopes=read:packages'
+  say '  2. on this machine:'
+  say '       read -rs GHCR_TOKEN'
+  say '       echo "$GHCR_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin'
+  say '       unset GHCR_TOKEN'
+  say '  3. re-run this command'
+  say ''
+  say 'details, and the public-package alternative: docs/deployment.md'
+  return "$status"
+}
+
 wait_until_healthy() {
   local deadline=$((SECONDS + HEALTH_TIMEOUT)) service container state
   while [ "$SECONDS" -lt "$deadline" ]; do
@@ -122,7 +147,7 @@ cmd_install() {
     say 'BACK UP secrets/credentials_secret SEPARATELY FROM THE DATABASE (see docs/security.md)'
   fi
 
-  docker compose pull
+  compose_pull
   docker compose up -d
   wait_until_healthy && say 'stack is up and healthy' || die 'stack did not become healthy; see: docker compose logs'
 }
@@ -141,7 +166,7 @@ cmd_status() {
 
 cmd_check() {
   # Pulling downloads layers but restarts nothing, so this stays safe to cron.
-  docker compose pull --quiet 2>/dev/null || docker compose pull
+  docker compose pull --quiet >/dev/null 2>&1 || compose_pull
 
   local outdated=()
   for service in "${SERVICES[@]}"; do

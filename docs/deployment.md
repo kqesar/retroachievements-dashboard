@@ -7,14 +7,54 @@ Target: a 2 GB / 1 vCore VPS already running nginx with Let's Encrypt.
 A full front + back build can saturate 2 GB on its own. `release.yml` builds
 both images and pushes them to GHCR; the VPS only ever pulls.
 
-GHCR authentication uses the workflow's built-in `GITHUB_TOKEN`, so **no
-long-lived registry credential is stored anywhere**. Third-party actions are
-pinned by commit SHA rather than by a movable tag.
+Pushing uses the workflow's built-in `GITHUB_TOKEN`, so **CI stores no
+long-lived registry credential**. Third-party actions are pinned by commit SHA
+rather than by a movable tag. Pulling is a separate problem — see below.
+
+## Registry access
+
+The images inherit the repository's visibility. While the repository is
+private the packages are private too, and their ACL only covers repository
+members. The VPS is not a member of anything, so it pulls anonymously and is
+refused:
+
+```
+Head "https://ghcr.io/v2/<owner>/ra-dashboard-api/manifests/latest": unauthorized
+```
+
+That message is ambiguous by design: GHCR answers `unauthorized` for a private
+package *and* for one that does not exist, so it never confirms whether a
+package is there. A successful `release.yml` run is what tells you the image
+exists; the error above then means the credential is missing, not the image.
+
+Give the machine a read-only credential of its own — a **classic** PAT with
+`read:packages` as its only scope, and an expiry set:
+
+```bash
+read -rs GHCR_TOKEN          # paste the token; it is not echoed
+echo "$GHCR_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin
+unset GHCR_TOKEN
+chmod 600 ~/.docker/config.json
+```
+
+`read -rs` keeps the token out of `~/.bash_history`, where it would otherwise
+sit in plaintext long after the install.
+
+Know what this credential is worth: `docker login` writes it to
+`~/.docker/config.json` **base64-encoded, not encrypted**. Anyone who can read
+that file has the token. The scope is what bounds the damage — `read:packages`
+alone grants no push and no access to source. Rotate it on expiry; a pull
+failure after a rotation lapse looks exactly like the error above.
+
+The alternative is making both packages public, which drops the credential
+entirely. It also publishes the compiled application, so it only makes sense
+once the repository itself is public.
 
 ## First install
 
 ```bash
 git clone <repo> ra-dashboard && cd ra-dashboard
+docker login ghcr.io -u <github-user>   # see "Registry access" above
 ./scripts/ra-dashboard.sh install
 ```
 
