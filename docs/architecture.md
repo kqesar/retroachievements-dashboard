@@ -101,7 +101,66 @@ apps/web/src/
   lib/i18n/        home-grown, backed by native Intl
   components/      + colocated *.module.css
   routes/          one file per screen
+
+packages/contracts/src/
+  *.ts             one zod schema set per domain; every type is z.infer'd
 ```
+
+## The HTTP contract is one shared package
+
+`@ra-dashboard/contracts` holds every request and response shape as a Zod
+schema. Both apps depend on it, and each derives its types from those schemas —
+never the other way round.
+
+It exists because the two sides used to declare the same payloads
+independently. `POST /auth/login` built its response by hand and omitted
+`raKeyStatus`; the front declared that field as required, TypeScript saw
+nothing (its types are erased before the code ever runs), and the onboarding
+guard silently compared `undefined` against `'missing'` and stood down. The
+symptom was a screen that behaved correctly only after a reload.
+
+Each side is covered by a different mechanism, and both are needed:
+
+| Side | Mechanism | Fails at |
+|---|---|---|
+| API | Handlers annotate their return type from the schema | `tsc --noEmit`, in CI |
+| Web | `request()` runs `safeParse` on the response | Runtime, as a `ContractError` |
+
+The API deliberately does **not** validate its own responses at runtime. The
+type checker already proves their shape at build time, so a per-request
+`parse` would spend CPU we do not have (see [Resource budget](#resource-budget))
+to re-establish something no longer in doubt. Validation belongs where the data
+is genuinely untrusted: request bodies, query strings, and — on the client —
+anything that arrives over the network.
+
+**The schemas are written against `zod/mini`.** They are compiled into the
+browser bundle, and the classic builder API keeps every method reachable from
+every schema, so nothing can be tree-shaken away. Measured on the web entry
+chunk, gzipped:
+
+| | gzip | vs. no validation |
+|---|---|---|
+| No validation | 25.0 kB | — |
+| `zod` | 43.1 kB | +18.0 kB |
+| `zod/mini` | 30.7 kB | +5.7 kB |
+
+The cost of validating every response is therefore ~5.7 kB, not ~18. The price
+is a more verbose declaration style — constraints are standalone functions
+(`z.minLength(1)`) and wrappers apply outside-in (`z.nullable(x)`). The API is
+free to keep using the classic import for its own server-only schemas
+(`config.ts`); only what crosses into the bundle has to be mini.
+
+**Consumed as TypeScript source, with no build step.** Node 24 strips the types
+when the API imports it, Vite compiles it into the bundle for the web app. This
+works because pnpm symlinks the package and its real path sits outside
+`node_modules`, which is the only reason Node agrees to strip it at all. Two
+consequences worth knowing before touching it:
+
+- The package must stay within erasable syntax — no enums, no namespaces with
+  runtime code. `erasableSyntaxOnly` in its `tsconfig.json` enforces this.
+- Both Dockerfiles install with `--filter '<app>...'`. Drop the trailing `...`
+  and pnpm selects the app alone, leaving the package without its own
+  `node_modules` — an image that builds cleanly and dies on first import.
 
 Route handlers stay thin: anything with branches lives in a service
 (`auth/account-service.ts`, `credentials/service.ts`) which is what the unit

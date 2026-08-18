@@ -11,13 +11,21 @@ RUN corepack enable
 # Manifests first, so a source-only change reuses the install layer.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/api/package.json apps/api/
+# The workspace link is resolved at install time, so the manifest must already
+# be here — pnpm fails on a missing local dependency, not silently.
+COPY packages/contracts/package.json packages/contracts/
 # --ignore-scripts is required, not merely prudent: the root `prepare` script
 # runs husky, a devDependency that --prod does not install. It also stops any
 # transitive dependency from executing code during the image build.
 # Nothing here needs a postinstall — Argon2 ships prebuilt musl binaries.
+#
+# The trailing `...` on the filter pulls in the workspace packages the API
+# depends on. Without it pnpm selects @ra-dashboard/api alone, contracts never
+# gets its own node_modules, and the image starts fine right up to the first
+# import of zod from the shared schemas.
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm config set store-dir /pnpm/store && \
-    pnpm install --frozen-lockfile --filter @ra-dashboard/api --prod --ignore-scripts
+    pnpm install --frozen-lockfile --filter '@ra-dashboard/api...' --prod --ignore-scripts
 
 
 FROM node:24-alpine AS runtime
@@ -33,8 +41,13 @@ ENV NODE_ENV=production \
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=deps /app/packages/contracts/node_modules ./packages/contracts/node_modules
 COPY apps/api/package.json ./apps/api/
 COPY apps/api/src ./apps/api/src
+# Shipped as TypeScript source: `apps/api/node_modules/@ra-dashboard/contracts`
+# is a symlink pointing here, and Node strips the types on the way in. The real
+# path stays outside node_modules, which is what makes that legal.
+COPY packages/contracts ./packages/contracts
 
 # The volume is the only writable path; the rest of the filesystem is mounted
 # read-only by compose.

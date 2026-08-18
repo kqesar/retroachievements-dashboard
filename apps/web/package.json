@@ -12,7 +12,9 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "svelte": "^5.56.9"
+    "@ra-dashboard/contracts": "workspace:*",
+    "svelte": "^5.56.9",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.0",

@@ -1,5 +1,7 @@
 packages:
   - 'apps/*'
+  # Shared contracts consumed as TypeScript source by both apps — no build step.
+  - 'packages/*'
 
 # Both come from svelte-i18n's CLI (message extraction), which we never run.
 # esbuild's postinstall only fetches its native binary; es5-ext's only prints a

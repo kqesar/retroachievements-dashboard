@@ -6,14 +6,18 @@ RUN corepack enable
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/web/package.json apps/web/
+COPY packages/contracts/package.json packages/contracts/
 # The root `prepare` script runs husky, which has no business in an image build
 # and is absent from this filtered install; ignoring scripts also keeps any
 # transitive dependency from executing code here.
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm config set store-dir /pnpm/store && \
-    pnpm install --frozen-lockfile --filter @ra-dashboard/web --ignore-scripts
+    pnpm install --frozen-lockfile --filter '@ra-dashboard/web...' --ignore-scripts
 
 COPY apps/web apps/web
+# Vite compiles the shared schemas into the bundle, so the sources must be here
+# before the build, not just their manifest.
+COPY packages/contracts packages/contracts
 RUN pnpm --filter @ra-dashboard/web build
 
 
