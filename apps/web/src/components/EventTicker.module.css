@@ -70,8 +70,13 @@
   padding: 2px var(--sp-2);
 }
 
-.mute:hover {
+.mute:hover:not(:disabled) {
   color: var(--c-text);
+}
+
+.mute:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .filters {
@@ -154,12 +159,22 @@
   border-bottom-color: var(--c-accent);
 }
 
+.badgeLink {
+  display: block;
+  flex: 0 0 auto;
+  border-radius: var(--radius-sm);
+}
+
 .badge {
+  display: block;
   width: 32px;
   height: 32px;
   border-radius: var(--radius-sm);
-  flex: 0 0 auto;
   background: var(--c-surface-raised);
+}
+
+.badgeLink:hover .badge {
+  outline: 1px solid var(--c-accent);
 }
 
 .body {

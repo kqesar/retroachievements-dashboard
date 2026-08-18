@@ -5,10 +5,24 @@ import {
   type IPlayerCard,
   type IStandingSummary,
 } from '../api/endpoints.ts';
+import { unlockKey } from '../dashboard/unlock-key.ts';
+import { notifyUnlock } from '../notifications.ts';
+import { navigate } from '../router/router.svelte.ts';
 import { playUnlockChime } from '../sound.ts';
 
-export interface ITickerEntry extends IAchievement {
-  /** Event id, so the ticker can key on something stable. */
+/**
+ * One line of the live feed.
+ *
+ * `id` is deliberately absent. The same unlock arrives through the snapshot as
+ * an `achievements.id` and through the stream as an `events.id` — two unrelated
+ * sequences — so a single `id` field on this type is a trap: whichever one is
+ * stored, half the entries carry the wrong kind of number. `key` identifies the
+ * unlock (see `unlock-key.ts`); `eventId` is only ever the stream cursor.
+ */
+export interface ITickerEntry extends Omit<IAchievement, 'id'> {
+  /** Natural identity of the unlock, stable on both sides of the boundary. */
+  key: string;
+  /** Position in the event log; 0 for entries that came from the snapshot. */
   eventId: number;
 }
 
@@ -94,9 +108,13 @@ export function ensureDashboardLoaded(): Promise<void> {
       standing = snapshot.standing ?? [];
       unreadCount = snapshot.unreadCount;
       latestEventId = snapshot.latestEventId;
-      ticker = snapshot.recentAchievements.map((achievement) => ({
+      ticker = snapshot.recentAchievements.map(({ id: _rowId, ...achievement }) => ({
         ...achievement,
-        eventId: achievement.id,
+        key: unlockKey(achievement),
+        // These predate the stream this tab is about to open, so they hold no
+        // position in it. Claiming one would mute every announcement whose
+        // event id happens to be smaller.
+        eventId: 0,
       }));
       status = 'ready';
 
@@ -203,18 +221,31 @@ function handleUnlock(event: MessageEvent<string>): void {
   const account = players.find((player) => player.accountId === envelope.raAccountId);
   const entry: ITickerEntry = {
     ...envelope.payload,
-    id: envelope.id,
     eventId: envelope.id,
     accountId: envelope.raAccountId,
     username: account?.username ?? '',
+    key: unlockKey({ ...envelope.payload, accountId: envelope.raAccountId }),
   };
 
-  ticker = [entry, ...ticker].slice(0, MAX_TICKER_ENTRIES);
+  // Filtered, not just prepended: a reconnect replays from `Last-Event-ID`, and
+  // an overlapping window would otherwise list the same unlock twice.
+  ticker = [entry, ...ticker.filter((existing) => existing.key !== entry.key)].slice(
+    0,
+    MAX_TICKER_ENTRIES,
+  );
   unreadCount += 1;
 
   if (isLive) {
     playUnlockChime();
     flash(envelope.raAccountId);
+    // Same `isLive` gate as the chime, for the same reason: a replayed backlog
+    // belongs to the catch-up screen, not to a burst of banners.
+    notifyUnlock(
+      // Repeating your own name back at you is noise; everyone else's name is
+      // the only way to tell whose unlock the banner is about.
+      { ...entry, username: account?.isPrimary ? '' : entry.username },
+      () => navigate(`/player/${entry.accountId}/game/${entry.gameId}`),
+    );
   }
 }
 

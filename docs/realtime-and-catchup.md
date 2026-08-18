@@ -131,6 +131,53 @@ the store is module state that outlives the component tree, so without it a
 second user signing in on the same tab would briefly see the previous user's
 players and feed.
 
+## What identifies an unlock in the browser
+
+A single unlock reaches the browser through two doors, and for a long time they
+disagreed about what to call it:
+
+| Path | Numbered by |
+|---|---|
+| `/dashboard/snapshot` -> `recentAchievements[].id` | `achievements.id` |
+| SSE frame -> envelope `id` | `events.id` |
+
+Both are autoincrement primary keys of *different* tables. The store folded them
+into one `ITickerEntry.eventId` field and `EventTicker.svelte` keyed its list on
+it — so the moment the `events` sequence walked into a value the `achievements`
+sequence had already issued, Svelte hit two identical keys and **threw**
+`each_key_duplicate` (it throws in production as well as in development). The
+throw killed the feed's render effect and nothing else, which is why the symptom
+was so confusing: the player cards kept flashing and the per-game screen kept
+merging while the live feed sat frozen.
+
+The same conflation had a second victim. `GameDetail.svelte` seeds its
+announcement baseline from the largest `eventId` it can see for the game; fed
+`achievements` row ids — routinely thousands, against event ids in the hundreds —
+the baseline sat so high that no live unlock ever cleared it, and the
+`aria-live` announcement never fired at all.
+
+The fix is to stop borrowing either table's primary key. `lib/dashboard/unlock-key.ts`
+builds the identity the database already declares —
+`UNIQUE (ra_account_id, ra_achievement_id, hardcore)` — as a string:
+
+```
+unlockKey({ accountId: 1, achievementId: 2296, hardcore: true }) === '1:2296:h'
+```
+
+Three consequences, all deliberate:
+
+- **It is identical on both paths**, so the snapshot entry and the live event for
+  one unlock are recognisably the same thing. `handleUnlock` uses that to dedupe
+  on insert, which also covers a reconnect replaying an overlapping window.
+- **It is never a bare number**, so it cannot collide with either sequence
+  however far they drift. That is asserted in `unlock-key.spec.ts`.
+- **`ITickerEntry` has no `id` at all**, and `eventId` now means only "position
+  in the event log", with `0` for entries that came from the snapshot. Removing
+  the field is what stops the two id spaces being confused again.
+
+`hardcore` belongs in the key because the same achievement can be earned twice,
+once per mode. Those are two rows in the database and two lines in the feed.
+
 ## The per-game view updates without moving the viewport
 
 The per-game screen (`/player/:accountId/game/:gameId`) never refetches on an
@@ -143,13 +190,31 @@ places on purpose:
 
 | Rule | Where it is enforced |
 |---|---|
-| An unlock must never reorder the list | `lib/dashboard/game-filters.ts` sorts on `displayOrder` by default, and every comparator breaks ties on it so the order is total |
+| An unlock must never reorder the list | `lib/dashboard/game-filters.ts` sorts on `displayOrder` by default, and every comparator breaks ties on it so the order is total — including when the user reverses the direction, since the tie-break sits outside the sign flip |
 | A row must not change height when it unlocks | `GameDetail.module.css`: the accent border is always 3px, the meta line always renders with a `min-height` |
 | Svelte must patch, not rebuild | `{#each … (achievement.achievementId)}` |
 | Nothing may scroll or steal focus | the unlock is announced through a visually hidden `aria-live="polite"` region; there is no `scrollIntoView` anywhere on the screen |
 
 The one sort that *does* reorder on an unlock is "by unlock date", which the
 user has to select explicitly.
+
+### Filters live in the address bar
+
+`lib/dashboard/game-filters-query.ts` serialises the filter state into the query
+string and back. "Missables I still have left, rarest first" is an answer worth
+bookmarking and worth sending to someone, and a refresh that discarded it read as
+a bug.
+
+Two decisions worth keeping:
+
+- **`replaceQuery`, never a push.** Filter chips adjust the view the user is
+  already on; they are not destinations. Pushing would bury the previous *page*
+  under one history entry per click.
+- **The query string is validated, not cast.** It is text the user can edit, and
+  `params.get('sort') as TSort` asserts rather than checks. Each field is wrapped
+  in `z.catch`, so a mangled or truncated link degrades to the default view
+  instead of throwing on a screen somebody reached by pasting a URL. Defaults are
+  omitted on the way out, so an untouched screen keeps a bare path.
 
 ## Separating your unlocks from everyone else's
 
@@ -174,6 +239,36 @@ When `isPrimary` is unknown — before the snapshot lands, or for a user who
 follows other players without having linked their own account — nothing can be
 claimed as "mine", so `filterByOwnership` returns the unfiltered list. Hiding
 the feed in that state would read as data loss.
+
+## Notifications: sound always, a banner only when you are elsewhere
+
+Two separate channels fire on a live unlock, both from `handleUnlock` in
+`lib/stores/dashboard.svelte.ts`:
+
+- `playUnlockChime()` (`lib/sound.ts`) — a synthesised two-note tone, no asset
+  and no request.
+- `notifyUnlock()` (`lib/notifications.ts`) — a system banner carrying the badge,
+  the achievement, the game and the points.
+
+Both sit behind the **same `isLive` guard**. A stream replayed from
+`Last-Event-ID` re-delivers everything missed during an outage; that backlog
+belongs to the catch-up screen, and letting it through would mean a burst of
+banners and chimes for things that happened hours ago.
+
+The policy differences are the interesting part:
+
+| Decision | Why |
+|---|---|
+| The banner appears **only when the tab is hidden or unfocused** | A banner announcing what you are already watching scroll past is noise. `visibilityState` alone is not enough — a visible tab in a window behind the emulator is exactly the case the banner exists for, hence the `document.hasFocus()` check too. |
+| `silent: true` on every banner | The chime already fired for this unlock. Letting the OS add its own alert would make every achievement make two noises. |
+| `tag` is the unlock key | A replayed or duplicated event replaces its banner rather than stacking a second identical one. |
+| Permission and preference are stored separately | `Notification.permission` is the browser's answer; `ra-dashboard.notifications` is the user's. Silencing banners for an evening must not require revoking a site permission that only the browser's settings can hand back. |
+
+The bell in the feed's header does double duty by necessity: before the browser
+has been asked, the click *is* the user gesture `Notification.requestPermission()`
+requires — Chrome rejects the call outside one. Once granted, it toggles the
+preference instead. A `denied` permission renders the control disabled with a
+title saying so, because nothing the page does can reverse that.
 
 ## Why no Redis
 

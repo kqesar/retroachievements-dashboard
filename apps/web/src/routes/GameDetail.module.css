@@ -44,6 +44,12 @@
   min-height: 24px;
 }
 
+.players {
+  font-size: var(--fs-xs);
+  color: var(--c-text-dim);
+  white-space: nowrap;
+}
+
 .console {
   border: 1px solid var(--c-border-strong);
   border-radius: var(--radius-sm);
@@ -145,6 +151,46 @@
   color: var(--c-text);
 }
 
+.sortRow {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.search {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  min-height: 24px;
+  padding: var(--sp-1) var(--sp-2);
+  /* Wide enough for a full achievement name, but it must still collapse on a
+     narrow screen rather than force the filter bar to scroll sideways. */
+  width: min(16rem, 100%);
+}
+
+/* The reset control is deliberately not a chip: it undoes state rather than
+   holding some, and aligning it with the chips would invite it being read as
+   one more toggle. It sits at the row's baseline, under no label. */
+.reset {
+  background: none;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--c-text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-xs);
+  min-height: 24px;
+  margin-top: auto;
+  padding: var(--sp-1) var(--sp-3);
+}
+
+.reset:hover {
+  color: var(--c-text);
+  border-color: var(--c-accent);
+}
+
 .select {
   background: var(--c-surface);
   border: 1px solid var(--c-border-strong);
@@ -188,12 +234,22 @@
   border-left-color: var(--c-accent);
 }
 
+.badgeLink {
+  display: block;
+  flex: 0 0 auto;
+  border-radius: var(--radius-sm);
+}
+
 .badge {
+  display: block;
   width: 48px;
   height: 48px;
   border-radius: var(--radius-sm);
   background: var(--c-surface-raised);
-  flex: 0 0 auto;
+}
+
+.badgeLink:hover .badge {
+  outline: 1px solid var(--c-accent);
 }
 
 /* Locked badges are greyed the way RetroAchievements does it, so the list is
@@ -255,6 +311,17 @@
   font-size: var(--fs-sm);
   white-space: nowrap;
   align-self: center;
+  /* Stacked so the row's width does not depend on how big the RetroPoints
+     figure happens to be — a four-digit one must not shove the badge. */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* RA's own convention: the weighted figure is the quieter of the two. */
+.retroPoints {
+  color: var(--c-text-dim);
+  font-size: var(--fs-xs);
 }
 
 .pointsLocked {

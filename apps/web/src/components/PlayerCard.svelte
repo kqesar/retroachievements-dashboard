@@ -10,7 +10,13 @@ import RaProfileLink from './RaProfileLink.svelte';
 interface IProps {
   player: IPlayerCard;
   progress: IGameProgress | undefined;
-  lastAchievement: IAchievement | undefined;
+  /*
+   * Narrowed to the three fields this card reads, rather than the whole
+   * `IAchievement`. The caller passes a live-feed entry, which deliberately has
+   * no row id — see `ITickerEntry` — and asking for one here would drag that
+   * distinction into a component that does not care about it.
+   */
+  lastAchievement: Pick<IAchievement, 'badgeName' | 'title' | 'earnedAt'> | undefined;
 }
 
 const { player, progress, lastAchievement }: IProps = $props();

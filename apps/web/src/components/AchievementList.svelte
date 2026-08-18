@@ -3,6 +3,7 @@ import type { IAchievement } from '../lib/api/endpoints.ts';
 import { dt, rt, t } from '../lib/i18n/index.svelte.ts';
 import Link from '../lib/router/Link.svelte';
 import styles from './AchievementList.module.css';
+import RaAchievementLink from './RaAchievementLink.svelte';
 import RaProfileLink from './RaProfileLink.svelte';
 
 interface IProps {
@@ -77,19 +78,38 @@ const groups = $derived.by<IGroup[]>(() => {
     <ul class={styles.list}>
       {#each group.items as achievement (achievement.id)}
         <li class={styles.item}>
-          {#if achievement.badgeName}
-            <img
-              class={styles.badge}
-              src="https://media.retroachievements.org/Badge/{achievement.badgeName}.png"
-              alt=""
-              loading="lazy"
-            />
-          {:else}
-            <span class={styles.badge} aria-hidden="true"></span>
-          {/if}
+          <!--
+            Decorative twin of the title link: clickable with a mouse, but taken
+            out of the tab order and hidden from assistive tech so the row keeps
+            exactly one stop pointing at exactly one destination.
+          -->
+          <a
+            class={styles.badgeLink}
+            href="https://retroachievements.org/achievement/{achievement.achievementId}"
+            target="_blank"
+            rel="noopener noreferrer"
+            tabindex="-1"
+            aria-hidden="true"
+          >
+            {#if achievement.badgeName}
+              <img
+                class={styles.badge}
+                src="https://media.retroachievements.org/Badge/{achievement.badgeName}.png"
+                alt=""
+                loading="lazy"
+              />
+            {:else}
+              <span class={styles.badge}></span>
+            {/if}
+          </a>
 
           <div class={styles.body}>
-            <div class={styles.title}>{achievement.title}</div>
+            <div class={styles.title}>
+              <RaAchievementLink
+                achievementId={achievement.achievementId}
+                title={achievement.title}
+              />
+            </div>
             <div class={styles.description}>{achievement.description}</div>
             <div class={styles.meta}>
               {#if !grouped}

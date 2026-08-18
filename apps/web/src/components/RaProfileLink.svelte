@@ -3,9 +3,11 @@
  * A player's name, linking to their full RetroAchievements profile.
  *
  * The rule this component encodes: a **username** always leaves for RA, whose
- * profile page is richer than anything this dashboard will show. A **game
- * title**, by contrast, always navigates internally. Keeping the two
- * unambiguous is why the destination is never a prop.
+ * profile page is richer than anything this dashboard will show — as does an
+ * **achievement name** (`RaAchievementLink`), for the same reason. A **game
+ * title**, by contrast, always navigates internally, because the per-game
+ * screen is the better view. Keeping the three unambiguous is why the
+ * destination is never a prop.
  */
 import { t } from '../lib/i18n/index.svelte.ts';
 import styles from './RaProfileLink.module.css';

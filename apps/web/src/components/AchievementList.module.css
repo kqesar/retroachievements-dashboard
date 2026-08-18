@@ -42,12 +42,22 @@
   border-radius: var(--radius-sm);
 }
 
+.badgeLink {
+  display: block;
+  flex: 0 0 auto;
+  border-radius: var(--radius-sm);
+}
+
 .badge {
+  display: block;
   width: 40px;
   height: 40px;
   border-radius: var(--radius-sm);
-  flex: 0 0 auto;
   background: var(--c-surface-raised);
+}
+
+.badgeLink:hover .badge {
+  outline: 1px solid var(--c-accent);
 }
 
 .body {
