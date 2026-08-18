@@ -19,7 +19,7 @@ members. The VPS is not a member of anything, so it pulls anonymously and is
 refused:
 
 ```
-Head "https://ghcr.io/v2/<owner>/ra-dashboard-api/manifests/latest": unauthorized
+Head "https://ghcr.io/v2/kqesar/ra-dashboard-api/manifests/latest": unauthorized
 ```
 
 That message is ambiguous by design: GHCR answers `unauthorized` for a private
@@ -32,7 +32,7 @@ Give the machine a read-only credential of its own — a **classic** PAT with
 
 ```bash
 read -rs GHCR_TOKEN          # paste the token; it is not echoed
-echo "$GHCR_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin
+echo "$GHCR_TOKEN" | docker login ghcr.io -u kqesar --password-stdin
 unset GHCR_TOKEN
 chmod 600 ~/.docker/config.json
 ```
@@ -53,8 +53,8 @@ once the repository itself is public.
 ## First install
 
 ```bash
-git clone <repo> ra-dashboard && cd ra-dashboard
-docker login ghcr.io -u <github-user>   # see "Registry access" above
+git clone https://github.com/kqesar/retroachievements-dashboard.git ra-dashboard && cd ra-dashboard
+docker login ghcr.io -u kqesar   # see "Registry access" above
 ./scripts/ra-dashboard.sh install
 ```
 
@@ -230,7 +230,7 @@ alpine:3.24 tar xzf /b/<archive> -C /data`, then `docker compose up -d`.
 Images are tagged by short commit SHA as well as `latest`:
 
 ```bash
-docker compose pull ghcr.io/<owner>/ra-dashboard-api:sha-abc1234
+docker compose pull ghcr.io/kqesar/ra-dashboard-api:sha-abc1234
 # pin the tag in docker-compose.yml, then
 docker compose up -d
 ```

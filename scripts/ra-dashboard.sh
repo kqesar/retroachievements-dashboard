@@ -105,7 +105,7 @@ compose_pull() {
   say '     https://github.com/settings/tokens/new?scopes=read:packages'
   say '  2. on this machine:'
   say '       read -rs GHCR_TOKEN'
-  say '       echo "$GHCR_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin'
+  say '       echo "$GHCR_TOKEN" | docker login ghcr.io -u kqesar --password-stdin'
   say '       unset GHCR_TOKEN'
   say '  3. re-run this command'
   say ''
