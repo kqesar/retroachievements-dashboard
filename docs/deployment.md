@@ -102,16 +102,46 @@ containers alone, which is what makes it safe to schedule.
 
 ### Scheduling the check
 
+Install it under the account that owns the checkout and belongs to the `docker`
+group — not root, whose `crontab -e` would run as a user with different Docker
+and filesystem access.
+
 ```cron
-# Look for a new image every morning; mail only when there is one.
-30 6 * * *  cd /srv/ra-dashboard && ./scripts/ra-dashboard.sh check
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Look for a new image every morning; silent unless there is one.
+30 6 * * *  /srv/ra-dashboard/scripts/ra-dashboard.sh check
 # Weekly backup, independent of any deploy.
-15 4 * * 0  cd /srv/ra-dashboard && ./scripts/ra-dashboard.sh backup
+15 4 * * 0  /srv/ra-dashboard/scripts/ra-dashboard.sh backup
+```
+
+No `cd` is needed: the script relocates itself to the repository root. The
+`PATH` line is not decoration — cron starts with a near-empty environment and
+reads no shell profile, and the script needs `docker`, `git`, `flock` and
+`openssl`. Its absence is the classic "works over SSH, fails from cron".
+
+Reproduce those conditions before trusting the entry:
+
+```bash
+env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/home/<user> \
+  /srv/ra-dashboard/scripts/ra-dashboard.sh check; echo "exit=$?"
 ```
 
 `check` stays silent when everything is current, so cron only writes to you when
 there is something to decide. Set `RA_VERBOSE=1` if you want it to speak either
 way.
+
+**Where that output actually goes is a decision, not a given.** The silent-unless-
+it-matters design assumes cron can mail you, and a stock Ubuntu VPS ships no
+MTA: the message is dropped and only a delivery failure lands in
+`/var/log/syslog`. Until a relay (`msmtp`), a webhook push, or a redirect to a
+rotated log file is set up, treat the check as something you read by running it
+yourself — a cron that reports to nobody is monitoring theatre.
+
+`check` also runs `git fetch` to spot configuration drift, and cron offers it no
+SSH agent and no way to prompt. The failure is swallowed on purpose so the image
+check still works, which means drift detection degrades silently. If the
+checkout authenticates interactively, that half of `check` is dead from cron.
 
 **Deliberately not automated: applying the update.** A cron `deploy` would mean
 any push to `main` reaches production unreviewed, and migrations are
