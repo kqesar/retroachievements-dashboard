@@ -1,5 +1,10 @@
+import {
+  changePasswordBodySchema,
+  type IActiveSession,
+  type ISessionUser,
+  loginBodySchema,
+} from '@ra-dashboard/contracts';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
-import { z } from 'zod';
 import { changeUserPassword } from '../auth/account-service.ts';
 import { hashPassword, needsRehash, verifyPassword } from '../auth/password.ts';
 import {
@@ -10,16 +15,6 @@ import {
   revokeSession,
 } from '../auth/sessions.ts';
 import type { TDatabase } from '../db/index.ts';
-
-const loginSchema = z.object({
-  login: z.string().min(1).max(64),
-  password: z.string().min(1).max(256),
-});
-
-const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1).max(256),
-  newPassword: z.string().min(1).max(256),
-});
 
 interface IUserRow {
   id: number;
@@ -42,7 +37,7 @@ export function authRoutes(db: TDatabase): FastifyPluginAsync {
         },
       },
       async (request, reply) => {
-        const parsed = loginSchema.safeParse(request.body);
+        const parsed = loginBodySchema.safeParse(request.body);
         if (!parsed.success) return reply.code(400).send({ message: 'Invalid credentials' });
 
         const { login, password } = parsed.data;
@@ -87,17 +82,18 @@ export function authRoutes(db: TDatabase): FastifyPluginAsync {
         app.setSessionCookie(reply, token);
         request.log.info({ userId: user.id }, 'login succeeded');
 
-        // Must stay shape-identical to what /auth/me returns: the client stores
-        // this as its session user, and the onboarding guard reads raKeyStatus
-        // off it. Omitting a field here leaves the guard comparing against
-        // `undefined`, which silently evaluates to "nothing to do".
-        return {
+        // The annotation is the guarantee, not documentation: this payload and
+        // /auth/me are the same contract, and dropping a field here once left
+        // the onboarding guard comparing `undefined` to 'missing' — a silent
+        // no-op. Typed against the shared schema, that mistake stops the build.
+        const sessionUser: ISessionUser = {
           id: user.id,
           login: user.login,
           role: user.role,
           mustChangePassword: user.mustChangePassword === 1,
           raKeyStatus: user.raKeyStatus,
         };
+        return sessionUser;
       },
     );
 
@@ -122,15 +118,20 @@ export function authRoutes(db: TDatabase): FastifyPluginAsync {
       const userId = request.user?.id;
       if (!userId) return [];
 
-      return listSessions(db, userId).map((session) => ({
-        ...session,
-        // Never expose the hash itself; the client only needs to know which
-        // row is the session it is currently using.
-        tokenHash: undefined,
+      // Built field by field rather than spread-then-blank: the hash must never
+      // reach the client, and an explicit list is the only construction where
+      // adding a column to ISessionInfo cannot leak one by accident.
+      const sessions: IActiveSession[] = listSessions(db, userId).map((session) => ({
+        createdAt: session.createdAt,
+        lastSeenAt: session.lastSeenAt,
+        expiresAt: session.expiresAt,
+        ip: session.ip,
+        userAgent: session.userAgent,
         current: request.sessionToken
           ? isCurrentSession(session.tokenHash, request.sessionToken)
           : false,
       }));
+      return sessions;
     });
 
     app.delete('/sessions', { onRequest: [app.requireAuth] }, async (request, reply) => {
@@ -150,7 +151,7 @@ async function handleChangePassword(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<unknown> {
-  const parsed = changePasswordSchema.safeParse(request.body);
+  const parsed = changePasswordBodySchema.safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ message: 'Invalid request' });
 
   const userId = request.user?.id;

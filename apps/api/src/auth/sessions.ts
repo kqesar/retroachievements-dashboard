@@ -1,18 +1,16 @@
 import { createHash, randomBytes } from 'node:crypto';
+import type { ISessionUser } from '@ra-dashboard/contracts';
 import type { TDatabase } from '../db/index.ts';
+
+// Re-exported so existing importers keep their import path; the definition now
+// lives in the shared contract, alongside the schema the web app validates
+// against.
+export type { ISessionUser };
 
 export const SESSION_COOKIE = 'ra_session';
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** Below this remaining lifetime, an active session is extended. */
 const SLIDING_RENEWAL_THRESHOLD_MS = 24 * 60 * 60 * 1000;
-
-export interface ISessionUser {
-  id: number;
-  login: string;
-  role: 'admin' | 'user';
-  mustChangePassword: boolean;
-  raKeyStatus: 'missing' | 'valid' | 'invalid';
-}
 
 export interface ISessionInfo {
   tokenHash: string;

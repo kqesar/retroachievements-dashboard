@@ -1,3 +1,7 @@
+// Mirrors the shared contracts, which are built on the tree-shakable entry
+// point; importing the classic one here would pull the full builder back in.
+import type { ZodMiniType } from 'zod/mini';
+
 const DEFAULT_TIMEOUT_MS = 10_000;
 
 export class ApiError extends Error {
@@ -12,9 +16,35 @@ export class ApiError extends Error {
   }
 }
 
-interface IRequestOptions extends Omit<RequestInit, 'body'> {
+/**
+ * Raised when the server answers with a payload the contract does not describe.
+ *
+ * Deliberately distinct from `ApiError`: that one means the server said no,
+ * this one means the server said something we cannot trust. Callers handling
+ * 4xx should not swallow a broken contract as if it were a business error.
+ */
+export class ContractError extends Error {
+  readonly path: string;
+
+  constructor(path: string, issues: string) {
+    super(`Unexpected response shape from ${path}: ${issues}`);
+    this.name = 'ContractError';
+    this.path = path;
+  }
+}
+
+interface IRequestOptions<T = unknown> extends Omit<RequestInit, 'body'> {
   body?: unknown;
   timeoutMs?: number;
+  /**
+   * Validates the response before it reaches the caller.
+   *
+   * Without it, `return payload as T` is an assertion nobody checks — which is
+   * how a login response missing `raKeyStatus` reached the onboarding guard as
+   * `undefined` and disabled it silently. TypeScript cannot help here: its
+   * types are gone by the time this code runs.
+   */
+  schema?: ZodMiniType<T>;
 }
 
 /**
@@ -25,8 +55,8 @@ interface IRequestOptions extends Omit<RequestInit, 'body'> {
  * forget. Live data arrives over SSE, so this layer stays deliberately small —
  * see docs/architecture.md for the threshold that would justify Axios.
  */
-export async function request<T>(path: string, options: IRequestOptions = {}): Promise<T> {
-  const { body, timeoutMs = DEFAULT_TIMEOUT_MS, headers, ...rest } = options;
+export async function request<T>(path: string, options: IRequestOptions<T> = {}): Promise<T> {
+  const { body, timeoutMs = DEFAULT_TIMEOUT_MS, headers, schema, ...rest } = options;
 
   const response = await fetch(`/api${path}`, {
     ...rest,
@@ -47,7 +77,19 @@ export async function request<T>(path: string, options: IRequestOptions = {}): P
     throw new ApiError(response.status, describeError(payload, response), payload);
   }
 
-  return payload as T;
+  if (!schema) return payload as T;
+
+  const result = schema.safeParse(payload);
+  if (!result.success) {
+    // Only the paths and the reasons — never the received value. Responses
+    // carry usernames and session details, and this string ends up in consoles
+    // and error reports.
+    const issues = result.error.issues
+      .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.code}`)
+      .join(', ');
+    throw new ContractError(path, issues);
+  }
+  return result.data;
 }
 
 async function parseBody(response: Response): Promise<unknown> {

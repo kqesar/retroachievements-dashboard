@@ -1,20 +1,9 @@
+import { type ICredentialsStatus, setCredentialsBodySchema } from '@ra-dashboard/contracts';
 import type { FastifyPluginAsync } from 'fastify';
-import { z } from 'zod';
 import { getCredentialsStatus, revokeCredentials, setCredentials } from '../credentials/service.ts';
 import type { SecretBox } from '../crypto/secret-box.ts';
 import type { TDatabase } from '../db/index.ts';
 import type { IRaClient } from '../ra/types.ts';
-
-const setSchema = z.object({
-  // RetroAchievements usernames are alphanumeric; keeping the charset tight
-  // avoids ever building a request URL from arbitrary input.
-  raUsername: z
-    .string()
-    .min(1)
-    .max(32)
-    .regex(/^[A-Za-z0-9_-]+$/, 'Invalid RetroAchievements username'),
-  apiKey: z.string().min(8).max(128),
-});
 
 export function credentialsRoutes(
   db: TDatabase,
@@ -24,14 +13,18 @@ export function credentialsRoutes(
   return async (app) => {
     app.addHook('onRequest', app.requireAuth);
 
-    app.get('/', async (request) => getCredentialsStatus(db, request.user?.id ?? 0));
+    app.get(
+      '/',
+      async (request): Promise<ICredentialsStatus> =>
+        getCredentialsStatus(db, request.user?.id ?? 0),
+    );
 
     app.put(
       '/',
       // Each attempt costs an outbound RetroAchievements call, so it is capped.
       { config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } },
       async (request, reply) => {
-        const parsed = setSchema.safeParse(request.body);
+        const parsed = setCredentialsBodySchema.safeParse(request.body);
         if (!parsed.success) {
           return reply.code(400).send({ message: 'Invalid RetroAchievements credentials format' });
         }
@@ -50,7 +43,7 @@ export function credentialsRoutes(
 
         if (result.ok) {
           request.log.info({ userId, raUsername: parsed.data.raUsername }, 'RA credentials stored');
-          return result.status;
+          return result.status satisfies ICredentialsStatus;
         }
 
         if (result.reason === 'rejected') {

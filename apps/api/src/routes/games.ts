@@ -1,3 +1,4 @@
+import type { IGameDetail } from '@ra-dashboard/contracts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { TConfig } from '../config.ts';
@@ -80,7 +81,7 @@ export function gameRoutes(
       // nothing to show, which is a different answer from an empty game.
       if (!summary) return reply.code(404).send({ message: 'Unknown game or account' });
 
-      return {
+      const detail: IGameDetail = {
         game: summary,
         player,
         achievements: listGameAchievements(db, gameId, accountId),
@@ -88,6 +89,7 @@ export function gameRoutes(
         // list is current when RetroAchievements could not be reached.
         stale,
       };
+      return detail;
     });
   };
 }

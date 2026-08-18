@@ -1,3 +1,8 @@
+import {
+  addSubscriptionBodySchema,
+  type IAddSubscriptionResult,
+  type ISubscription,
+} from '@ra-dashboard/contracts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { getDecryptedKey } from '../credentials/service.ts';
@@ -8,13 +13,15 @@ import { appendEvent } from '../events/store.ts';
 import { subscribedAccountIds } from '../poller/repository.ts';
 import type { IRaClient } from '../ra/types.ts';
 
-const addSchema = z.object({
-  raUsername: z
-    .string()
-    .min(1)
-    .max(32)
-    .regex(/^[A-Za-z0-9_-]+$/, 'Invalid RetroAchievements username'),
-});
+/** SQLite has no boolean: `is_primary` comes back as 0 or 1. */
+interface ISubscriptionRow {
+  accountId: number;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  isPrimary: number;
+  pausedAt: number | null;
+}
 
 export function subscriptionRoutes(
   db: TDatabase,
@@ -25,8 +32,8 @@ export function subscriptionRoutes(
   return async (app) => {
     app.addHook('onRequest', app.requireAuth);
 
-    app.get('/', async (request) =>
-      db
+    app.get('/', async (request): Promise<ISubscription[]> => {
+      const rows = db
         .prepare(
           `SELECT a.id AS accountId, a.username, a.display_name AS displayName,
                   a.avatar_url AS avatarUrl, s.is_primary AS isPrimary,
@@ -35,18 +42,26 @@ export function subscriptionRoutes(
             WHERE s.dashboard_user_id = ?
             ORDER BY s.is_primary DESC, a.username COLLATE NOCASE ASC`,
         )
-        .all(request.user?.id ?? 0)
-        .map((row) => {
-          const record = row as Record<string, unknown>;
-          return { ...record, isPrimary: record.isPrimary === 1 };
-        }),
-    );
+        .all(request.user?.id ?? 0) as unknown as ISubscriptionRow[];
+
+      // Listed field by field: the previous spread carried whatever the query
+      // happened to select, so the response shape tracked the SQL rather than
+      // the contract.
+      return rows.map((row) => ({
+        accountId: row.accountId,
+        username: row.username,
+        displayName: row.displayName,
+        avatarUrl: row.avatarUrl,
+        isPrimary: row.isPrimary === 1,
+        pausedAt: row.pausedAt,
+      }));
+    });
 
     app.post(
       '/',
       { config: { rateLimit: { max: 20, timeWindow: '15 minutes' } } },
       async (request, reply) => {
-        const parsed = addSchema.safeParse(request.body);
+        const parsed = addSubscriptionBodySchema.safeParse(request.body);
         if (!parsed.success) return reply.code(400).send({ message: 'Invalid username' });
 
         const userId = request.user?.id;
@@ -91,7 +106,11 @@ export function subscriptionRoutes(
         );
         request.log.info({ userId, raUsername: parsed.data.raUsername }, 'subscription added');
 
-        return { accountId, username: parsed.data.raUsername };
+        const created: IAddSubscriptionResult = {
+          accountId,
+          username: parsed.data.raUsername,
+        };
+        return created;
       },
     );
 

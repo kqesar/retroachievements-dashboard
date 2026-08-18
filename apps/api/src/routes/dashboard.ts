@@ -1,3 +1,11 @@
+import {
+  historyQuerySchema,
+  type IAccountStanding,
+  type IAchievement,
+  type IAcknowledge,
+  type ICatchUp,
+  type ISnapshot,
+} from '@ra-dashboard/contracts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { getAccountStanding, listStandingSummaries } from '../dashboard/completion-queries.ts';
@@ -10,12 +18,6 @@ import {
 import type { TDatabase } from '../db/index.ts';
 import { countUnread, getReadMarker, latestEventId, setReadMarker } from '../events/store.ts';
 
-const historyQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(200).optional(),
-  beforeId: z.coerce.number().int().positive().optional(),
-  accountId: z.coerce.number().int().positive().optional(),
-});
-
 export function dashboardRoutes(db: TDatabase): FastifyPluginAsync {
   return async (app) => {
     app.addHook('onRequest', app.requireAuth);
@@ -25,7 +27,7 @@ export function dashboardRoutes(db: TDatabase): FastifyPluginAsync {
      * stream with `?since=` and never miss an event that lands between the
      * snapshot query and the subscription.
      */
-    app.get('/snapshot', async (request) => {
+    app.get('/snapshot', async (request): Promise<ISnapshot> => {
       const userId = request.user?.id ?? 0;
 
       return {
@@ -65,18 +67,18 @@ export function dashboardRoutes(db: TDatabase): FastifyPluginAsync {
         .get(userId, parsed.data.accountId) as { ok: number } | undefined;
       if (!follows) return reply.code(404).send({ message: 'Unknown account' });
 
-      return getAccountStanding(db, parsed.data.accountId);
+      return getAccountStanding(db, parsed.data.accountId) satisfies IAccountStanding;
     });
 
     app.get('/history', async (request, reply) => {
       const parsed = historyQuerySchema.safeParse(request.query);
       if (!parsed.success) return reply.code(400).send({ message: 'Invalid query' });
 
-      return listAchievements(db, request.user?.id ?? 0, parsed.data);
+      return listAchievements(db, request.user?.id ?? 0, parsed.data) satisfies IAchievement[];
     });
 
     /** The detailed "missed since your last visit" list. */
-    app.get('/catch-up', async (request) => {
+    app.get('/catch-up', async (request): Promise<ICatchUp> => {
       const userId = request.user?.id ?? 0;
       return {
         achievements: listMissedAchievements(db, userId),
@@ -101,7 +103,8 @@ export function dashboardRoutes(db: TDatabase): FastifyPluginAsync {
           : latestEventId(db),
       );
 
-      return { unreadCount: countUnread(db, userId) };
+      const acknowledged: IAcknowledge = { unreadCount: countUnread(db, userId) };
+      return acknowledged;
     });
   };
 }
