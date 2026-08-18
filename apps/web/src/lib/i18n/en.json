@@ -52,6 +52,7 @@
   "settings_credentials_status_valid": "Key valid",
   "settings_credentials_status_invalid": "Key rejected — needs renewing",
   "settings_credentials_status_missing": "No key stored",
+  "settings_credentials_connect": "Add my API key",
   "settings_credentials_revoke": "Remove my credentials",
   "settings_credentials_checked": "Checked {when}",
   "dashboard_loading": "Loading…",

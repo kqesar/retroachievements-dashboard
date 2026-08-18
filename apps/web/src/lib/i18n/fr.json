@@ -52,6 +52,7 @@
   "settings_credentials_status_valid": "Clé valide",
   "settings_credentials_status_invalid": "Clé refusée — à renouveler",
   "settings_credentials_status_missing": "Aucune clé enregistrée",
+  "settings_credentials_connect": "Renseigner ma clé API",
   "settings_credentials_revoke": "Supprimer mes identifiants",
   "settings_credentials_checked": "Vérifiée {when}",
   "dashboard_loading": "Chargement…",

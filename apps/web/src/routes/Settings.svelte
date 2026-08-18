@@ -225,6 +225,19 @@ const hasOtherSessions = $derived(sessions.some((session) => !session.current));
         {/if}
       </p>
 
+      <!--
+        This screen is the one place the onboarding guard lets through
+        (routes.ts), so a user sent here by the forced password change sees
+        "no key registered" with no way to add one. Both non-valid states need
+        the same escape hatch: missing has never had a key, invalid has one
+        RetroAchievements now refuses.
+      -->
+      {#if credentials.status !== 'valid'}
+        <button class={styles.button} type="button" onclick={() => navigate('/onboarding')}>
+          {t('settings_credentials_connect')}
+        </button>
+      {/if}
+
       {#if credentials.status !== 'missing'}
         <button
           class="{styles.button} {styles.buttonDanger}"
