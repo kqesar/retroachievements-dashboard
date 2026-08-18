@@ -15,6 +15,11 @@ secrets/
 *.pem
 *.key
 
+# Database snapshots written by scripts/ra-dashboard.sh on the server. They sit
+# inside the checkout, so without this a stray `git add -A` would commit full
+# copies of production data.
+backups/
+
 # Runtime data (SQLite database + WAL sidecars)
 data/
 *.sqlite
