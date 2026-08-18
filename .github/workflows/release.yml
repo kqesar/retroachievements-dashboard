@@ -4,6 +4,18 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    # Neither the documentation nor the VPS operator script is baked into an
+    # image, so touching them cannot change what this workflow would build.
+    # Skipping those pushes avoids a full two-image build for nothing.
+    #
+    # Caveat: this filter applies to the tag pushes above as well. No tag
+    # release has been cut so far; if one ever is, confirm it still triggers —
+    # a tag push carries no file list, which path filters can read as "nothing
+    # matched" and suppress the run.
+    paths-ignore:
+      - 'docs/**'
+      - 'scripts/**'
+      - '**/*.md'
   workflow_dispatch:
 
 # GHCR is authenticated with the workflow's own GITHUB_TOKEN, so no long-lived
