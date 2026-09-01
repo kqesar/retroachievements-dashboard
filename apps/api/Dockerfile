@@ -4,7 +4,7 @@
 # database goes through Node's built-in `node:sqlite` and Argon2 ships prebuilt
 # musl binaries, so python3/make/g++ never enter the image.
 
-FROM node:24-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app
 RUN corepack enable
 
@@ -28,7 +28,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --filter '@ra-dashboard/api...' --prod --ignore-scripts
 
 
-FROM node:24-alpine AS runtime
+FROM node:26-alpine AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production \
