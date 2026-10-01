@@ -14,7 +14,7 @@
   "dependencies": {
     "@ra-dashboard/contracts": "workspace:*",
     "svelte": "^5.56.9",
-    "zod": "^4.5.2"
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
