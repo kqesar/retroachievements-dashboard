@@ -103,8 +103,10 @@ cd ra-dashboard
 ```
 
 Set `ADMIN_LOGIN` in `.env` (anything but `admin`), then sign in with the generated password in
-`secrets/admin_password`. You will be asked to change it at first login. Each player then adds
-their RetroAchievements username and web API key (found in their RetroAchievements settings).
+`secrets/admin_password`. You will be asked to change it at first login, then to add your
+RetroAchievements username and web API key (found in your RetroAchievements settings). That is
+the only login: other players are followed from Settings → Tracked accounts, with no account of
+their own.
 
 [`docs/deployment.md`](./docs/deployment.md) covers the host nginx vhost (and the three ways to
 break SSE behind it), the update check, backups and rollback.

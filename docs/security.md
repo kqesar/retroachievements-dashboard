@@ -51,10 +51,13 @@ Argon2 is unnecessary here: the token is already high-entropy, so there is nothi
 `SameSite=Strict` is viable because the SPA and the API share one origin behind nginx. `Secure`
 is disabled in development only, where the dev server speaks plain HTTP.
 
-**No public sign-up.** The first administrator is seeded from `ADMIN_LOGIN` / `ADMIN_PASSWORD`
-on an empty database, and must replace that password before doing anything else (see
-[Forced password change](#forced-password-change)). Every other account is created by an
-administrator.
+**A single login, and no sign-up.** The administrator is seeded from `ADMIN_LOGIN` /
+`ADMIN_PASSWORD` on an empty database, and must replace that password before doing anything else
+(see [Forced password change](#forced-password-change)). No route creates accounts, so that
+administrator is the only dashboard login. Other RetroAchievements players are followed through
+subscriptions (Settings → Tracked accounts) and polled with the follower's API key; they need no
+login of their own. The schema leaves room for more logins (a `role` column, per-user keys and
+subscriptions), but nothing in the application creates them.
 
 **Changing a password revokes every session** and signs the caller back in with a fresh token,
 set by the same response. Kicking out other sessions is the point of changing it after a

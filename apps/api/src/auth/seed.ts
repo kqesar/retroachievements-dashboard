@@ -6,9 +6,10 @@ import { hashPassword } from './password.ts';
 /**
  * Creates the bootstrap administrator on an empty database.
  *
- * There is no public sign-up: every other account is created by an admin. The
- * seeded account is flagged `must_change_password`, so the value that came from
- * the environment is only ever a one-shot credential.
+ * There is no sign-up and no route that creates accounts, so this is the only
+ * login the dashboard has; other players are followed through subscriptions.
+ * The account is flagged `must_change_password`, which `requireAuth` enforces,
+ * so the value that came from the environment is a one-shot credential.
  */
 export async function seedAdmin(
   db: TDatabase,
