@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { IAchievement, IGameProgress, IPlayerCard } from '../lib/api/endpoints.ts';
 import { isLibraryPanelOpen, setLibraryPanelOpen } from '../lib/dashboard/library-panel.svelte.ts';
+import { imgFallback } from '../lib/dom/img-fallback.ts';
 import { n, rt, t } from '../lib/i18n/index.svelte.ts';
 import Link from '../lib/router/Link.svelte';
 import { dashboard } from '../lib/stores/dashboard.svelte.ts';
@@ -55,6 +56,7 @@ function persistLibraryOpen(event: Event): void {
         src="https://media.retroachievements.org{player.avatarUrl}"
         alt=""
         loading="lazy"
+        use:imgFallback
       />
     {:else}
       <span class={styles.avatar} aria-hidden="true"></span>
@@ -170,7 +172,7 @@ function persistLibraryOpen(event: Event): void {
   {#if lastAchievement}
     <div class={styles.lastAchievement}>
       {#if badgeUrl}
-        <img class={styles.badge} src={badgeUrl} alt="" loading="lazy" />
+        <img class={styles.badge} src={badgeUrl} alt="" loading="lazy" use:imgFallback />
       {/if}
       <span>{lastAchievement.title}</span>
       <span class={styles.rank}>· {rt(new Date(lastAchievement.earnedAt))}</span>

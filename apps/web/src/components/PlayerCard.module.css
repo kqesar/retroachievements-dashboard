@@ -123,9 +123,24 @@
 }
 
 .gameName {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  /*
+   * Same cue as the ticker's game links: inherited colour, dotted rule. Without
+   * it the browser's blue/purple (:visited) link colours show through. The rule
+   * is a text-decoration rather than a border so the ellipsis still clips it.
+   */
+  color: inherit;
+  text-decoration: underline dotted var(--c-border-strong);
+  text-underline-offset: 3px;
+}
+
+.gameName:hover,
+.gameName:focus-visible {
+  color: var(--c-accent);
+  text-decoration-color: var(--c-accent);
 }
 
 .gauge {

@@ -138,7 +138,11 @@ export function ingestStats(
   );
 
   if (!changed) return null;
+  // Name and avatar ride along: a freshly tracked account has neither when the
+  // dashboard first loads, and the card would otherwise stay blank until reload.
   return appendEvent(db, 'stats.updated', raAccountId, {
+    displayName: summary.displayName,
+    avatarUrl: summary.avatarUrl,
     pointsHardcore: summary.pointsHardcore,
     pointsSoftcore: summary.pointsSoftcore,
     retroPoints: summary.retroPoints,

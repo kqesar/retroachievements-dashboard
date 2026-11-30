@@ -72,6 +72,13 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* An RA image that failed to load: see lib/dom/img-fallback.ts. */
+img[data-broken] {
+  background: var(--c-surface-raised);
+  outline: 1px solid var(--c-border);
+  outline-offset: -1px;
+}
+
 /* Numerals get the retro treatment: tabular so live-updating figures don't jitter. */
 .numeric {
   font-family: var(--font-mono);

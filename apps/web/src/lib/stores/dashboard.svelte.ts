@@ -254,7 +254,13 @@ function handleStats(event: MessageEvent<string>): void {
     parse<
       Pick<
         IPlayerCard,
-        'pointsHardcore' | 'pointsSoftcore' | 'retroPoints' | 'rank' | 'totalRanked'
+        | 'displayName'
+        | 'avatarUrl'
+        | 'pointsHardcore'
+        | 'pointsSoftcore'
+        | 'retroPoints'
+        | 'rank'
+        | 'totalRanked'
       >
     >(event);
   if (!envelope || envelope.raAccountId === null) return;

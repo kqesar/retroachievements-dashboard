@@ -22,9 +22,20 @@ function initialLocale(): TLocale {
 
 let current = $state<TLocale>(FALLBACK_LOCALE);
 
+/**
+ * "Now" for relative times, refreshed on a timer. Without a reactive clock a
+ * label such as "1 second ago" is rendered once and then never updated, which
+ * on a dashboard left open all evening is simply wrong.
+ */
+const CLOCK_REFRESH_MS = 10_000;
+let clock = $state(Date.now());
+
 export function setupI18n(): void {
   current = initialLocale();
   document.documentElement.lang = current;
+  setInterval(() => {
+    clock = Date.now();
+  }, CLOCK_REFRESH_MS);
 }
 
 export function getLocale(): TLocale {
@@ -54,5 +65,8 @@ export function dt(date: Date): string {
 }
 
 export function rt(date: Date, now?: Date): string {
+  // Reading `clock` is what subscribes the caller to the timer; the value used
+  // is the real current time, so a just-arrived event never reads as "in 3 seconds".
+  void clock;
   return formatRelativeTime(current, date, now);
 }

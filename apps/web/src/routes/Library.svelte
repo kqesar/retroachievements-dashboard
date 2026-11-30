@@ -7,6 +7,7 @@ import {
   type ISubscription,
   subscriptionsApi,
 } from '../lib/api/endpoints.ts';
+import { imgFallback } from '../lib/dom/img-fallback.ts';
 import { dt, n, t } from '../lib/i18n/index.svelte.ts';
 import { dashboard } from '../lib/stores/dashboard.svelte.ts';
 import styles from './Library.module.css';
@@ -172,7 +173,7 @@ const selectedAccount = $derived(accounts.find((entry) => entry.accountId === se
               <th scope="row" style="text-align: left; font-weight: 400">
                 <span class={styles.console}>
                   {#if row.iconUrl}
-                    <img class={styles.consoleIcon} src={row.iconUrl} alt="" loading="lazy" />
+                    <img class={styles.consoleIcon} src={row.iconUrl} alt="" loading="lazy" use:imgFallback />
                   {/if}
                   {row.consoleName}
                 </span>

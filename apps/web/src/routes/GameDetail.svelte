@@ -27,6 +27,7 @@ import {
   type TSort,
 } from '../lib/dashboard/game-filters.ts';
 import { parseGameFilters, toSearchParams } from '../lib/dashboard/game-filters-query.ts';
+import { imgFallback } from '../lib/dom/img-fallback.ts';
 import { dt, n, rt, t } from '../lib/i18n/index.svelte.ts';
 import { currentSearch, replaceQuery, routeParams } from '../lib/router/router.svelte.ts';
 import { dashboard } from '../lib/stores/dashboard.svelte.ts';
@@ -235,6 +236,7 @@ function rarityLabel(achievement: IGameAchievement): string | null {
           class={styles.icon}
           src="https://media.retroachievements.org{detail.game.icon}"
           alt=""
+          use:imgFallback
         />
       {:else}
         <span class={styles.icon} aria-hidden="true"></span>
@@ -459,6 +461,7 @@ function rarityLabel(achievement: IGameAchievement): string | null {
                   src="https://media.retroachievements.org/Badge/{achievement.badgeName}.png"
                   alt=""
                   loading="lazy"
+                  use:imgFallback
                 />
               {:else}
                 <span class={styles.badge}></span>

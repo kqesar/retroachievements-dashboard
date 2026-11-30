@@ -6,6 +6,7 @@ import {
   type TTickerFilter,
   writeTickerFilter,
 } from '../lib/dashboard/ticker-filter.ts';
+import { imgFallback } from '../lib/dom/img-fallback.ts';
 import { rt, t } from '../lib/i18n/index.svelte.ts';
 import {
   isNotificationsEnabled,
@@ -194,6 +195,7 @@ const emptyKey = $derived(
                   src="https://media.retroachievements.org/Badge/{entry.badgeName}.png"
                   alt=""
                   loading="lazy"
+                  use:imgFallback
                 />
               {:else}
                 <span class={styles.badge}></span>

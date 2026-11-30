@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { IAchievement } from '../lib/api/endpoints.ts';
+import { imgFallback } from '../lib/dom/img-fallback.ts';
 import { dt, rt, t } from '../lib/i18n/index.svelte.ts';
 import Link from '../lib/router/Link.svelte';
 import styles from './AchievementList.module.css';
@@ -97,6 +98,7 @@ const groups = $derived.by<IGroup[]>(() => {
                 src="https://media.retroachievements.org/Badge/{achievement.badgeName}.png"
                 alt=""
                 loading="lazy"
+                use:imgFallback
               />
             {:else}
               <span class={styles.badge}></span>
