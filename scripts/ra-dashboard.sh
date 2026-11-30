@@ -268,6 +268,10 @@ cmd_auto_deploy() {
   upstream=$(upstream_ref) || die 'auto-deploy needs a git checkout that tracks upstream'
   git fetch --quiet origin || die 'git fetch failed'
 
+  # Commits made here and not pushed would read as "config behind" forever.
+  git merge-base --is-ancestor HEAD "$upstream" \
+    || die "the checkout has commits that are not on $upstream; push or drop them"
+
   if [ "$(git rev-parse HEAD)" != "$(git rev-parse "$upstream")" ]; then
     # Never merge over hand edits, never follow a rewritten history.
     git diff --quiet && git diff --cached --quiet || die 'the checkout has local changes; refusing to pull'
