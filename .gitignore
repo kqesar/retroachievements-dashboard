@@ -43,3 +43,9 @@ coverage/
 
 # Docker secrets (never committed)
 secrets/
+
+# Claude Code local state: agent worktrees are full checkouts and must never be
+# committed into this public repository.
+.claude/worktrees/
+.claude/settings.local.json
+.claude/RESUME.md
