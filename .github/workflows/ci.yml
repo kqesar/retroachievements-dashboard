@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Called by Release, so an image is only published from a commit that passed.
+  workflow_call:
 
 permissions:
   contents: read

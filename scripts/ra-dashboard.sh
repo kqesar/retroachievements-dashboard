@@ -10,6 +10,7 @@
 #   ./scripts/ra-dashboard.sh status     what is running, and how healthy
 #   ./scripts/ra-dashboard.sh check      is a newer image available? (read-only)
 #   ./scripts/ra-dashboard.sh deploy     back up, then apply the newer image
+#   ./scripts/ra-dashboard.sh auto-deploy  fast-forward the checkout, then deploy (cron)
 #   ./scripts/ra-dashboard.sh backup     database snapshot, nothing else
 #
 set -euo pipefail
@@ -22,7 +23,9 @@ BACKUP_DIR="${RA_BACKUP_DIR:-./backups}"
 BACKUP_KEEP="${RA_BACKUP_KEEP:-14}"
 HEALTH_TIMEOUT="${RA_HEALTH_TIMEOUT:-90}"
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# Absolute, so auto-deploy can re-run the freshly pulled copy after the cd below.
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+cd "$(dirname "$SELF")/.."
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -186,8 +189,10 @@ cmd_check() {
 
   [ "${#outdated[@]}" -gt 0 ] && say "new image available for: ${outdated[*]}"
   [ "$drifted" -eq 1 ] && report_config_drift
-  say ""
-  say "apply with: git pull && $0 deploy"
+  if [ "${RA_UNATTENDED:-0}" != '1' ]; then
+    say ""
+    say "apply with: git pull && $0 deploy"
+  fi
   return 10
 }
 
@@ -225,9 +230,11 @@ cmd_backup() {
 
 cmd_deploy() {
   if cmd_check; then
-    say 'nothing to deploy'
+    # Silent when unattended: a cron run every few minutes must not fill a log.
+    [ "${RA_UNATTENDED:-0}" = '1' ] || say 'nothing to deploy'
     return 0
   fi
+  say "deploy started $(date -u +%Y-%m-%dT%H:%M:%SZ) at $(git rev-parse --short HEAD 2>/dev/null || echo '?')"
 
   # Refuse rather than start a new image against an old description. One
   # `git pull` fixes it; RA_SKIP_CONFIG_CHECK=1 is the escape hatch.
@@ -252,6 +259,29 @@ cmd_deploy() {
   fi
 }
 
+# Unattended deploy, meant for cron. Trust model: only the repository owner can
+# push to main, and Release only publishes `latest` after CI passed. Nothing
+# reaches in from GitHub — this machine pulls — so no deploy key or SSH secret
+# lives anywhere public.
+cmd_auto_deploy() {
+  local upstream
+  upstream=$(upstream_ref) || die 'auto-deploy needs a git checkout that tracks upstream'
+  git fetch --quiet origin || die 'git fetch failed'
+
+  if [ "$(git rev-parse HEAD)" != "$(git rev-parse "$upstream")" ]; then
+    # Never merge over hand edits, never follow a rewritten history.
+    git diff --quiet && git diff --cached --quiet || die 'the checkout has local changes; refusing to pull'
+    git merge --ff-only --quiet "$upstream" || die "$upstream is not a fast-forward of HEAD; refusing to pull"
+    say "checkout updated to $(git rev-parse --short HEAD) $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    # The pull may have changed this very script: run the new copy, not the one
+    # bash has already loaded. Release the lock first so the new run can take it.
+    exec 9>&-
+    RA_UNATTENDED=1 exec "$SELF" deploy
+  fi
+
+  RA_UNATTENDED=1 cmd_deploy
+}
+
 # ---------------------------------------------------------------------------
 
 main() {
@@ -266,8 +296,9 @@ main() {
     status)  cmd_status ;;
     check)   cmd_check ;;
     deploy)  cmd_deploy ;;
+    auto-deploy) cmd_auto_deploy ;;
     backup)  cmd_backup ;;
-    *)       die "unknown command '$command' (install|status|check|deploy|backup)" ;;
+    *)       die "unknown command '$command' (install|status|check|deploy|auto-deploy|backup)" ;;
   esac
 }
 

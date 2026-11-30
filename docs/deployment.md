@@ -109,6 +109,7 @@ refuses to start if the Docker daemon is not answering.
 | `status` | `compose ps`, live memory and CPU, backup count |
 | `check` | Pulls images and reports whether a newer one is waiting. **Restarts nothing.** Exit code `10` means an update is available |
 | `deploy` | Runs `check`, and if something is new: backs up, applies, waits for healthy, prunes dangling images |
+| `auto-deploy` | Fast-forwards the checkout to `origin/main` (refuses on local changes or rewritten history), then `deploy`. Silent when there is nothing new. Meant for cron |
 | `backup` | Database snapshot only |
 
 Pulling is what `check` does — it downloads layers but leaves the running
@@ -123,8 +124,8 @@ and filesystem access.
 ```cron
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-# Look for a new image every morning; silent unless there is one.
-30 6 * * *  /srv/ra-dashboard/scripts/ra-dashboard.sh check
+# Deploy whatever main published, within five minutes; silent unless it acts.
+*/5 * * * *  /srv/ra-dashboard/scripts/ra-dashboard.sh auto-deploy >> /srv/ra-dashboard/backups/auto-deploy.log 2>&1
 # Weekly backup, independent of any deploy.
 15 4 * * 0  /srv/ra-dashboard/scripts/ra-dashboard.sh backup
 ```
@@ -157,12 +158,18 @@ SSH agent and no way to prompt. The failure is swallowed on purpose so the image
 check still works, which means drift detection degrades silently. If the
 checkout authenticates interactively, that half of `check` is dead from cron.
 
-**Deliberately not automated: applying the update.** A cron `deploy` would mean
-any push to `main` reaches production unreviewed, and migrations are
-forward-only — an automatic deploy is an automatic one-way door. Reading the
-mail and typing `deploy` costs seconds and keeps the decision yours. If you do
-want it automatic later, that is the point at which a GitHub Environment with a
-required reviewer earns its place.
+**Applying the update is automated, and pull-based.** A push to `main` runs
+Release, which runs the full CI suite first and only then publishes `latest`;
+within five minutes the cron above fast-forwards the checkout and deploys it.
+Nothing reaches in from GitHub: no deploy key, SSH secret or webhook exists,
+which is what keeps this safe on a public repository. Pull requests from forks
+cannot publish images (they never trigger Release), so only a push to `main` by
+the repository owner reaches production.
+
+The cost is the one-way door: migrations are forward-only, so a bad push is
+deployed before anyone looks at it. The backup `deploy` takes first is what
+makes a rollback real. To go back to deciding by hand, swap `auto-deploy` for
+`check` in the crontab.
 
 `deploy` always takes a backup before touching anything — see
 [Backups](#backups) below for what that involves and its two limits.

@@ -25,7 +25,14 @@ permissions:
   packages: write
 
 jobs:
+  # The VPS deploys whatever `latest` points at, automatically (see
+  # docs/deployment.md). Gating the push on the full CI suite is what stops a
+  # broken commit from ever becoming `latest`.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   images:
+    needs: ci
     runs-on: ubuntu-latest
     strategy:
       matrix:
