@@ -58,7 +58,9 @@ avoid. Two guards, both on by default in `.env.example`:
 
 - `POLLER_ENABLED=false` — the background poller does not start.
 - `RA_MOCK=true` — `MockRaClient` (`apps/api/src/ra/mock-client.ts`) replays fixtures and reveals
-  a new achievement every 45 s, with zero network calls.
+  a new achievement every 45 s, with zero network calls. Stats, rank, current game and library
+  tallies are derived from the username, so several tracked mock players look different from
+  one another; every image path in the fixtures resolves on media.retroachievements.org.
 
 The two are independent, and the defaults are the *safe* pair, not the *useful* one:
 with `POLLER_ENABLED=false` nothing is ever fetched, so the dashboard stays
