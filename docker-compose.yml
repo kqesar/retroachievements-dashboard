@@ -23,6 +23,9 @@ services:
     environment:
       NODE_ENV: production
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Host nginx, then the web container. Wrong for any other topology: see
+      # "Host nginx" in docs/deployment.md before changing either side.
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-2}
       ADMIN_LOGIN: ${ADMIN_LOGIN:?set ADMIN_LOGIN in .env}
       # Secrets arrive as files, never as environment variables: env leaks
       # through `docker inspect`, /proc/<pid>/environ and crash dumps.

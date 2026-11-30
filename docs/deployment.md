@@ -204,7 +204,30 @@ server {
 }
 ```
 
-### Three ways to break SSE
+### Client address: `TRUST_PROXY_HOPS`
+
+Each proxy appends the address it received the request from to
+`X-Forwarded-For`. The API takes the client to be the entry `TRUST_PROXY_HOPS`
+hops back from its own socket, and that address keys every rate limit,
+including the login limit (see [security.md](security.md#transport-and-headers)).
+The compose file sets 2, for the chain above: host nginx, then the web
+container.
+
+The value must equal the number of proxies that append, no more, no fewer:
+
+| Topology | `TRUST_PROXY_HOPS` |
+|---|---|
+| Host nginx → web container (shipped) | 2 |
+| Web container exposed directly, no host proxy | 1 |
+| A CDN or load balancer that appends, in front of the host nginx | 3 |
+
+**Too high**, and the API trusts an entry the client wrote itself: anyone can
+pick their own address and the login limit stops counting their attempts.
+**Too low**, and every client shares a proxy's address, so one person's failed
+logins lock everyone out. To change it, set it in `.env` on the server; the
+commented line in `.env.example` explains why it stays inactive there.
+
+### Two ways to break SSE
 
 Each of these fails silently rather than loudly, which is what makes them worth
 naming:
@@ -215,9 +238,6 @@ naming:
 2. **`proxy_buffering` left on, in either nginx layer.** The stream still
    "works" — events simply arrive in clumps, or not at all. Both layers must
    disable it.
-3. **`X-Forwarded-Proto` not forwarded.** Fastify then believes the request is
-   plain HTTP, and the `Secure` session cookie logic and per-IP rate limiting
-   reason about the proxy instead of the client.
 
 ## Environment
 
@@ -231,6 +251,7 @@ placeholders only.
 | `SESSION_SECRET_FILE` | Cookie signing key | Docker secret |
 | `CREDENTIALS_SECRET_FILE` | Master key for RA credential encryption | Docker secret |
 | `LOG_LEVEL` | pino level | `.env` |
+| `TRUST_PROXY_HOPS` | Appending proxies in front of the API, to find the client IP | compose, default 2; `.env` only for [another topology](#client-address-trust_proxy_hops) |
 | `AUTO_PAUSE_DAYS` etc. | Poller tuning | `.env`, defaults are fine |
 | `GAME_CATALOGUE_TTL_HOURS` | Reuse window for a stored game catalogue | `.env`, default 24 |
 | `COMPLETION_REFRESH_HOURS` | Minimum gap between two library walks | `.env`, default 6 |

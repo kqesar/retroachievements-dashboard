@@ -46,6 +46,7 @@ export function testConfig(overrides: Partial<TConfig> = {}): TConfig {
     host: '127.0.0.1',
     port: 0,
     logLevel: 'fatal',
+    trustProxyHops: 0,
     databasePath: ':memory:',
     sessionSecret: TEST_SECRET,
     credentialsSecret: TEST_SECRET,

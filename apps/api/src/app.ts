@@ -69,9 +69,13 @@ export async function buildApp(deps: IAppDeps): Promise<FastifyInstance> {
 
   const app = Fastify({
     loggerInstance: deps.logger,
-    // Two nginx layers sit in front in production (host vhost + web container),
-    // so X-Forwarded-* must be trusted for Secure cookies and per-IP rate limits.
-    trustProxy: true,
+    // A hop count, never `true`: both nginx layers append to X-Forwarded-For,
+    // so trusting every entry let a client prepend its own and choose its
+    // `request.ip`, escaping the per-IP login limit. Fastify 5 refuses a numeric
+    // `trustProxy` because a count cannot vouch for the peer; this function
+    // restores hop semantics, which holds here because only the web container
+    // can reach the API (compose `expose`, never `ports`).
+    trustProxy: (_address: string, hop: number) => hop < config.trustProxyHops,
     genReqId: () => crypto.randomUUID(),
   });
 

@@ -161,9 +161,14 @@ Modules, so nothing is inlined.
 > application is the one on the HTML document, which nginx serves — it must be configured in the
 > web container's `nginx.conf` (step 9).
 
-`trustProxy` is enabled so `X-Forwarded-Proto` and `X-Forwarded-For` survive both proxy layers.
-Without it, `Secure` cookie logic and per-IP rate limiting would reason about the proxy rather
-than the client.
+**Client address.** The API trusts exactly `TRUST_PROXY_HOPS` entries of `X-Forwarded-For` (2 in
+the shipped compose: host nginx, then the web container), so `request.ip` (the key of every
+rate limit, and the address in logs and the sessions list) is the address the outermost trusted
+proxy saw. Trusting every entry, as `trustProxy: true` once did, let a client prepend its own and
+choose its address, resetting the login limit at will. A fixed count is safe only because the API
+is unreachable except through those proxies (`expose`, never `ports`). Other topologies are in
+[deployment.md](deployment.md#client-address-trust_proxy_hops). The `Secure` cookie flag does not
+depend on any of this: it follows `NODE_ENV`.
 
 ## Repository hygiene
 

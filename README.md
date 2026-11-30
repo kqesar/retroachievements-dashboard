@@ -108,8 +108,8 @@ RetroAchievements username and web API key (found in your RetroAchievements sett
 the only login: other players are followed from Settings → Tracked accounts, with no account of
 their own.
 
-[`docs/deployment.md`](./docs/deployment.md) covers the host nginx vhost (and the three ways to
-break SSE behind it), the update check, backups and rollback.
+[`docs/deployment.md`](./docs/deployment.md) covers the host nginx vhost (the proxy hop count it
+implies, and the two ways to break SSE behind it), the update check, backups and rollback.
 
 ## Security
 

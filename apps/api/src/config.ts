@@ -36,6 +36,14 @@ const configSchema = z.object({
   host: z.string().default('0.0.0.0'),
   port: z.coerce.number().int().positive().default(3000),
   logLevel: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+  /**
+   * Reverse proxies in front of the API that append to X-Forwarded-For.
+   * `request.ip`, the key of every rate limit, is the address that many hops
+   * back from the socket. Too high and the API believes an entry the client
+   * wrote itself; too low and every client shares the proxy's address. 0 trusts
+   * nothing, which fails closed; docker-compose.yml sets the shipped 2.
+   */
+  trustProxyHops: z.coerce.number().int().min(0).default(0),
 
   databasePath: z.string().default('./data/dashboard.sqlite').transform(resolveDataPath),
 
@@ -78,6 +86,7 @@ export function loadConfig(): TConfig {
     host: process.env.API_HOST,
     port: process.env.API_PORT,
     logLevel: process.env.LOG_LEVEL,
+    trustProxyHops: process.env.TRUST_PROXY_HOPS,
 
     databasePath: process.env.DATABASE_PATH,
 
