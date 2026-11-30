@@ -91,8 +91,9 @@ deny-by-default: a route added later is blocked unless its config sets
 `allowPendingPasswordChange: true`, which only `/me` and `/change-password` do.
 
 The flag is read with the session on every request (the same join, no cache), so it lifts on the
-very next call after the change, made with the fresh session the change issued. Submitting the current password as the new
-one is refused, since it would clear the flag and leave the seeded value valid.
+very next call after the change, made with the fresh session the change issued. Submitting the
+current password as the new one is refused, since it would clear the flag and leave the seeded
+value valid.
 
 The SPA mirrors the rule for usability only. The router confines the user to `/change-password`,
 navigation is hidden, and neither the snapshot nor the stream is opened until the flag clears. Any
@@ -102,7 +103,11 @@ from the change-password route means "wrong current password".
 
 ## Login hardening
 
-- 5 attempts per 15 minutes, per IP **and** per login.
+- 5 attempts per 15 minutes per IP address (`request.ip`), counted in process, so a restart
+  resets the counters. **Deliberately not per login:** a per-account lockout would let anyone
+  lock the administrator out simply by failing on purpose. Limiting by IP throttles the source
+  of the attempts without handing out that denial of service; the cost of each Argon2 check and
+  the 12-character minimum do the rest.
 - Failures are indistinguishable: the same 401 and the same message whether the account exists
   or the password is wrong.
 - Unknown logins are verified against a real dummy Argon2 hash, so response time does not leak
