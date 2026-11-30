@@ -110,6 +110,20 @@ export function countUnread(db: TDatabase, dashboardUserId: number): number {
   return row.count;
 }
 
+/** Whether an event exists and belongs to the caller's feed (same rule as the replay). */
+export function isEventVisibleTo(db: TDatabase, dashboardUserId: number, eventId: number): boolean {
+  const row = db
+    .prepare(
+      `SELECT 1 AS ok
+         FROM events e
+        WHERE e.id = ?
+          AND (e.ra_account_id IS NULL
+               OR e.ra_account_id IN (SELECT ra_account_id FROM subscriptions WHERE dashboard_user_id = ?))`,
+    )
+    .get(eventId, dashboardUserId);
+  return row !== undefined;
+}
+
 export function getReadMarker(db: TDatabase, dashboardUserId: number): number {
   const row = db
     .prepare('SELECT last_seen_event_id AS id FROM read_markers WHERE dashboard_user_id = ?')

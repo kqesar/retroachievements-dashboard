@@ -1,4 +1,5 @@
 import {
+  acknowledgeBodySchema,
   historyQuerySchema,
   type IAccountStanding,
   type IAchievement,
@@ -16,7 +17,13 @@ import {
   listPlayerCards,
 } from '../dashboard/queries.ts';
 import type { TDatabase } from '../db/index.ts';
-import { countUnread, getReadMarker, latestEventId, setReadMarker } from '../events/store.ts';
+import {
+  countUnread,
+  getReadMarker,
+  isEventVisibleTo,
+  latestEventId,
+  setReadMarker,
+} from '../events/store.ts';
 
 export function dashboardRoutes(db: TDatabase): FastifyPluginAsync {
   return async (app) => {
@@ -87,21 +94,28 @@ export function dashboardRoutes(db: TDatabase): FastifyPluginAsync {
       };
     });
 
+    /**
+     * Moves the read marker forward, never back.
+     *
+     * With `upToEventId` the cursor stops at that event, which must exist and sit
+     * in the caller's feed; without it, everything so far is acknowledged. The
+     * marker is a `MAX`, so a lower id is a no-op and two tabs racing converge on
+     * the same value in either order.
+     */
     app.post('/catch-up/ack', async (request, reply) => {
       const userId = request.user?.id;
       if (!userId) return reply.code(401).send({ message: 'Authentication required' });
 
-      const body = z
-        .object({ upToEventId: z.coerce.number().int().nonnegative().optional() })
-        .safeParse(request.body ?? {});
+      const body = acknowledgeBodySchema.safeParse(request.body ?? {});
+      if (!body.success) return reply.code(400).send({ message: 'Invalid request' });
 
-      setReadMarker(
-        db,
-        userId,
-        body.success && body.data.upToEventId !== undefined
-          ? body.data.upToEventId
-          : latestEventId(db),
-      );
+      const { upToEventId } = body.data;
+      if (upToEventId !== undefined && !isEventVisibleTo(db, userId, upToEventId)) {
+        // Foreign and nonexistent ids answer alike, so ids cannot be probed.
+        return reply.code(404).send({ message: 'Unknown event' });
+      }
+
+      setReadMarker(db, userId, upToEventId ?? latestEventId(db));
 
       const acknowledged: IAcknowledge = { unreadCount: countUnread(db, userId) };
       return acknowledged;

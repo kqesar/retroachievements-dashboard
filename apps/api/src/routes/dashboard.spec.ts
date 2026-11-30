@@ -149,6 +149,78 @@ describe('dashboard routes', () => {
       expect(after.achievements.map((a: { title: string }) => a.title)).toEqual(['Missed Three']);
     });
 
+    describe('acknowledging up to an event', () => {
+      const ack = (payload: unknown) =>
+        ctx.app.inject({
+          method: 'POST',
+          url: '/api/dashboard/catch-up/ack',
+          headers: { cookie },
+          payload: payload as object,
+        });
+      const readMarker = async (): Promise<number> =>
+        (await get('/api/dashboard/snapshot')).json().readMarker;
+
+      it('moves the marker forward to the given event', async () => {
+        const first = unlock(11, 'One');
+        unlock(12, 'Two');
+
+        expect((await ack({ upToEventId: first })).statusCode).toBe(200);
+        expect(await readMarker()).toBe(first);
+      });
+
+      it('is a no-op for a lower id, whatever the order of racing tabs', async () => {
+        const first = unlock(11, 'One');
+        const second = unlock(12, 'Two');
+
+        await ack({ upToEventId: second });
+        const lower = await ack({ upToEventId: first });
+
+        expect(lower.statusCode).toBe(200);
+        expect(lower.json()).toEqual({ unreadCount: 0 });
+        expect(await readMarker()).toBe(second);
+      });
+
+      it('rejects an id that does not exist, without moving the marker', async () => {
+        const first = unlock(11, 'One');
+
+        const response = await ack({ upToEventId: first + 1000 });
+
+        expect(response.statusCode).toBe(404);
+        expect(await readMarker()).toBe(0);
+      });
+
+      it('rejects an event from an account the caller does not follow', async () => {
+        const otherUserId = await createUser(ctx.db, 'other', 'other-user-password');
+        const otherAccount = trackAccount(ctx.db, otherUserId, 'SomeoneElse');
+        const foreign = appendEvent(ctx.db, 'achievement.unlocked', otherAccount, {
+          achievementId: 55,
+        }).id;
+
+        const response = await ack({ upToEventId: foreign });
+
+        expect(response.statusCode).toBe(404);
+        expect(await readMarker()).toBe(0);
+      });
+
+      it('rejects a malformed id instead of acknowledging everything', async () => {
+        unlock(11, 'One');
+
+        expect((await ack({ upToEventId: 'soon' })).statusCode).toBe(400);
+        expect((await ack({ upToEventId: -3 })).statusCode).toBe(400);
+        expect(await readMarker()).toBe(0);
+      });
+
+      it('still acknowledges everything when the id is absent', async () => {
+        unlock(11, 'One');
+        const last = unlock(12, 'Two');
+
+        const response = await ack({});
+
+        expect(response.json()).toEqual({ unreadCount: 0 });
+        expect(await readMarker()).toBe(last);
+      });
+    });
+
     it('lists a single entry when only one mode was unlocked', async () => {
       // The same ra_achievement_id can legitimately exist twice — once softcore,
       // once hardcore. Correlating on the id alone surfaced both rows for one

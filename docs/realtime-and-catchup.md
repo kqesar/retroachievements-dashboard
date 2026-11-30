@@ -78,6 +78,30 @@ The read marker is stored **server-side, not in localStorage**, so the cursor
 follows the user between devices. Dismissing the catch-up on a laptop also
 dismisses it on a phone.
 
+#### An unlock you watch arrive is not missed
+
+A live unlock received while you are actually watching — tab visible *and*
+window focused, the same `isBackgrounded()` test that suppresses system banners
+(see "Notifications" below) — counts as seen. The client acknowledges that event
+(`POST /dashboard/catch-up/ack` with `upToEventId`) instead of incrementing
+`unreadCount`, so no banner appears, and, because the marker is server-side, the
+unlock does not show up as missed on your phone either. Replayed backlog is never
+auto-seen: it goes through the same `isLive` gate as the chime.
+
+The marker is a **single cursor**: moving it to event N also marks every earlier
+event as seen. Auto-acknowledging is therefore only honest when nothing older is
+pending, so the client does it **only when `unreadCount` is 0**. If something is
+already pending, the unlock increments the count as before and the banner stays
+until you open the catch-up and mark everything as seen. Without that condition, a
+live unlock would silently swallow unlocks you never looked at.
+
+On the server, `upToEventId` must name an existing event in the caller's feed
+(an unknown or foreign id gets the same 404). The marker is `MAX(current, id)`:
+a lower id is a no-op, and two tabs or devices racing converge on the same value
+in either order. Omitting the id keeps the original "mark everything" behaviour.
+Only the tab that has focus auto-acknowledges; another open tab keeps its banner
+until it next loads the snapshot.
+
 ## Replayed events must not ring
 
 A replayed backlog fires no sound and no toast — those belong to the catch-up

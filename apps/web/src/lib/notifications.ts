@@ -63,11 +63,12 @@ export async function requestNotifications(): Promise<TNotificationState> {
 
 /**
  * True when the dashboard is not the thing the user is currently looking at.
+ * Its negation is what "watching" means everywhere else (see `live-seen.ts`).
  *
  * `visibilityState` alone is not enough: a tab can be visible in a window that
  * sits behind the emulator, which is exactly the situation a banner exists for.
  */
-function isBackgrounded(): boolean {
+export function isBackgrounded(): boolean {
   return document.visibilityState === 'hidden' || !document.hasFocus();
 }
 

@@ -96,6 +96,16 @@ export const catchUpSchema = z.object({
 });
 export type ICatchUp = z.infer<typeof catchUpSchema>;
 
+/**
+ * Without `upToEventId`, everything up to the latest event is acknowledged (the
+ * catch-up screen's button); with it, the cursor stops at that event (an unlock
+ * the user watched arrive live).
+ */
+export const acknowledgeBodySchema = z.object({
+  upToEventId: z.optional(z.number().check(z.int(), z.positive())),
+});
+export type IAcknowledgeBody = z.infer<typeof acknowledgeBodySchema>;
+
 export const acknowledgeSchema = z.object({
   unreadCount: z.number(),
 });

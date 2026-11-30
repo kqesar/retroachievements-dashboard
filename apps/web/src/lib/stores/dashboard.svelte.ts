@@ -5,8 +5,9 @@ import {
   type IPlayerCard,
   type IStandingSummary,
 } from '../api/endpoints.ts';
+import { shouldAutoAcknowledge } from '../dashboard/live-seen.ts';
 import { unlockKey } from '../dashboard/unlock-key.ts';
-import { notifyUnlock } from '../notifications.ts';
+import { isBackgrounded, notifyUnlock } from '../notifications.ts';
 import { navigate } from '../router/router.svelte.ts';
 import { playUnlockChime } from '../sound.ts';
 
@@ -233,7 +234,12 @@ function handleUnlock(event: MessageEvent<string>): void {
     0,
     MAX_TICKER_ENTRIES,
   );
-  unreadCount += 1;
+
+  if (shouldAutoAcknowledge({ isLive, watching: !isBackgrounded(), unreadCount })) {
+    void acknowledgeWatched(envelope.id);
+  } else {
+    unreadCount += 1;
+  }
 
   if (isLive) {
     playUnlockChime();
@@ -298,6 +304,22 @@ function flash(accountId: number): void {
     next.delete(accountId);
     flashing = next;
   }, 2500);
+}
+
+/**
+ * Moves the server-side marker to an unlock the user just watched arrive.
+ *
+ * The response's `unreadCount` is deliberately ignored: it can predate an event
+ * that landed while the request was in flight, and overwriting the local count
+ * with it would erase that event's banner. On failure the unlock falls back to
+ * counting as missed, which is what it would have been before.
+ */
+async function acknowledgeWatched(eventId: number): Promise<void> {
+  try {
+    await dashboardApi.acknowledge(eventId);
+  } catch {
+    unreadCount += 1;
+  }
 }
 
 export async function acknowledgeCatchUp(): Promise<void> {

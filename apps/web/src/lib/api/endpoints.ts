@@ -8,6 +8,7 @@ import {
   credentialsStatusSchema,
   gameDetailSchema,
   healthSchema,
+  type IAcknowledgeBody,
   sessionUserSchema,
   snapshotSchema,
   subscriptionListSchema,
@@ -93,7 +94,7 @@ export const dashboardApi = {
   acknowledge: (upToEventId?: number) =>
     request('/dashboard/catch-up/ack', {
       method: 'POST',
-      body: { upToEventId },
+      body: { upToEventId } satisfies IAcknowledgeBody,
       schema: acknowledgeSchema,
     }),
 
