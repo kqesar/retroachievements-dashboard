@@ -36,6 +36,8 @@ polling to the server fixes all three at once.
 - **Accessible, bilingual, responsive.** WCAG AA contrast, Lighthouse 100 on performance,
   accessibility and best practices, English and French UI, and layouts checked from 375 px up.
 
+![A new unlock arrives in real time: the player card flashes, the live feed gains an entry and the catch-up banner counts it](./docs/screenshots/live-feed.gif)
+
 ## Screenshots
 
 | Game detail | Catch-up |
