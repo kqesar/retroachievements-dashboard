@@ -167,6 +167,33 @@ describe('auth routes', () => {
     expect(other.statusCode).toBe(401);
   });
 
+  it('rotates the caller’s session on a password change and revokes every other one', async () => {
+    const other = await ctx.login();
+    const caller = await ctx.login();
+
+    const changed = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/auth/change-password',
+      headers: { cookie: caller },
+      payload: { currentPassword: TEST_ADMIN.password, newPassword: 'a-brand-new-password' },
+    });
+    expect(changed.statusCode).toBe(204);
+
+    const issued = changed.cookies.find((entry) => entry.name === SESSION_COOKIE);
+    expect(issued?.httpOnly).toBe(true);
+    const fresh = `${SESSION_COOKIE}=${issued?.value}`;
+    expect(fresh).not.toBe(caller);
+
+    const me = (cookie: string) =>
+      ctx.app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie } });
+
+    // The caller's old token must die too: it is the one most likely to have
+    // leaked, and keeping it would leave a stolen cookie valid.
+    expect((await me(caller)).statusCode).toBe(401);
+    expect((await me(other)).statusCode).toBe(401);
+    expect((await me(fresh)).statusCode).toBe(200);
+  });
+
   it('never exposes a session token hash through the sessions list', async () => {
     const cookie = await ctx.login();
 

@@ -88,7 +88,9 @@ describe('changeUserPassword', () => {
     expect(result).toEqual({ ok: false, reason: 'unknown_user' });
   });
 
-  it('revokes every session by default', async () => {
+  // The caller's own session included: the route, not the service, signs them
+  // back in with a fresh token.
+  it('revokes every session', async () => {
     const a = createSession(db, userId, null, null);
     const b = createSession(db, userId, null, null);
 
@@ -96,16 +98,6 @@ describe('changeUserPassword', () => {
 
     expect(resolveSession(db, a.token)).toBeNull();
     expect(resolveSession(db, b.token)).toBeNull();
-  });
-
-  it('keeps the caller signed in when their token is passed', async () => {
-    const keep = createSession(db, userId, null, null);
-    const other = createSession(db, userId, null, null);
-
-    await changeUserPassword(db, userId, ORIGINAL, REPLACEMENT, keep.token);
-
-    expect(resolveSession(db, keep.token)).not.toBeNull();
-    expect(resolveSession(db, other.token)).toBeNull();
   });
 
   it('leaves sessions alone when the change fails', async () => {

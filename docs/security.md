@@ -56,8 +56,10 @@ on an empty database, and must replace that password before doing anything else 
 [Forced password change](#forced-password-change)). Every other account is created by an
 administrator.
 
-**Changing a password revokes every other session**, keeping only the caller's. That is the
-point of changing it after a suspected compromise.
+**Changing a password revokes every session** and signs the caller back in with a fresh token,
+set by the same response. Kicking out other sessions is the point of changing it after a
+suspected compromise. Rotating the caller's own token covers the case where the cookie in use is
+what leaked; keeping it would leave a stolen cookie valid across the change.
 
 **No 2FA yet.** Account security therefore rests entirely on password quality (12 characters
 minimum). The `totp_secret` column already exists, so enabling TOTP later is purely additive
@@ -89,7 +91,7 @@ deny-by-default: a route added later is blocked unless its config sets
 `allowPendingPasswordChange: true`, which only `/me` and `/change-password` do.
 
 The flag is read with the session on every request (the same join, no cache), so it lifts on the
-very next call after the change, on the same session. Submitting the current password as the new
+very next call after the change, made with the fresh session the change issued. Submitting the current password as the new
 one is refused, since it would clear the flag and leave the seeded value valid.
 
 The SPA mirrors the rule for usability only. The router confines the user to `/change-password`,

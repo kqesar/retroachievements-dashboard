@@ -9,19 +9,19 @@ export type TPasswordChangeResult =
   | { ok: false; reason: 'weak_password'; message: string };
 
 /**
- * Changes a password and drops every other session.
+ * Changes a password and drops every session, the caller's included.
  *
  * Revoking the rest is the point of the operation: someone changing their
  * password after a suspected compromise expects the intruder to be kicked out.
- * The caller's own session survives so they are not signed out of the tab they
- * are using.
+ * The caller's own token goes too, because the cookie in use may be the very
+ * thing that leaked. The route signs the caller back in with a fresh one, so
+ * the tab they are using stays signed in.
  */
 export async function changeUserPassword(
   db: TDatabase,
   userId: number,
   currentPassword: string,
   newPassword: string,
-  keepSessionToken?: string,
 ): Promise<TPasswordChangeResult> {
   const strengthError = validatePasswordStrength(newPassword);
   if (strengthError) return { ok: false, reason: 'weak_password', message: strengthError };
@@ -50,7 +50,7 @@ export async function changeUserPassword(
     'UPDATE dashboard_users SET password_hash = ?, must_change_password = 0 WHERE id = ?',
   ).run(await hashPassword(newPassword), userId);
 
-  revokeAllSessions(db, userId, keepSessionToken);
+  revokeAllSessions(db, userId);
 
   return { ok: true };
 }

@@ -172,11 +172,15 @@ async function handleChangePassword(
     userId,
     parsed.data.currentPassword,
     parsed.data.newPassword,
-    request.sessionToken ?? undefined,
   );
 
   if (result.ok) {
-    request.log.info({ userId }, 'password changed');
+    // Every session is gone by now, this one included. Issuing a fresh token
+    // keeps the caller signed in without keeping the cookie that may have
+    // leaked; the browser swaps it in from this very response.
+    const { token } = createSession(db, userId, request.ip, request.headers['user-agent'] ?? null);
+    request.server.setSessionCookie(reply, token);
+    request.log.info({ userId }, 'password changed; session rotated');
     return reply.code(204).send();
   }
 

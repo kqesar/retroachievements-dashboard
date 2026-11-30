@@ -2,6 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { pino } from 'pino';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { seedAdmin } from '../auth/seed.ts';
+import { SESSION_COOKIE } from '../auth/sessions.ts';
 import { createTestContext, type ITestContext, TEST_ADMIN } from '../test/harness.ts';
 
 const NEW_PASSWORD = 'a-fresh-long-password';
@@ -43,13 +44,17 @@ describe('forced password change', () => {
     await ctx.close();
   });
 
-  function changePassword(currentPassword: string, newPassword: string) {
-    return ctx.app.inject({
+  /** Follows the session rotation, as a browser would from the Set-Cookie header. */
+  async function changePassword(currentPassword: string, newPassword: string) {
+    const response = await ctx.app.inject({
       method: 'POST',
       url: '/api/auth/change-password',
       headers: { cookie },
       payload: { currentPassword, newPassword },
     });
+    const issued = response.cookies.find((entry) => entry.name === SESSION_COOKIE);
+    if (issued) cookie = `${SESSION_COOKIE}=${issued.value}`;
+    return response;
   }
 
   it.each(BLOCKED_ROUTES)('refuses $method $url with a stable code', async (route) => {
@@ -92,12 +97,12 @@ describe('forced password change', () => {
     expect(response.statusCode).toBe(204);
   });
 
-  it('lifts the block on the same session as soon as the password changes', async () => {
+  it('lifts the block as soon as the password changes, without a new sign-in', async () => {
     const changed = await changePassword(TEST_ADMIN.password, NEW_PASSWORD);
     expect(changed.statusCode).toBe(204);
 
-    // Same cookie as before: the change must neither sign the caller out nor
-    // leave a stale flag behind until the next login.
+    // Only the cookie the change itself issued: the caller must neither be
+    // signed out nor carry a stale flag until the next login.
     const me = await ctx.app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie } });
     expect(me.json()).toMatchObject({ mustChangePassword: false });
 
