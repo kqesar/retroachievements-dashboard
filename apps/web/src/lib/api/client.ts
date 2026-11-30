@@ -1,6 +1,8 @@
+import { apiErrorSchema } from '@ra-dashboard/contracts';
 // Mirrors the shared contracts, which are built on the tree-shakable entry
 // point; importing the classic one here would pull the full builder back in.
 import type { ZodMiniType } from 'zod/mini';
+import { PASSWORD_CHANGE_PATH } from '../router/guard.ts';
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
@@ -74,6 +76,7 @@ export async function request<T>(path: string, options: IRequestOptions<T> = {})
 
   if (!response.ok) {
     if (response.status === 401) redirectToLogin();
+    if (response.status === 403 && isPasswordChangeRequired(payload)) redirectToPasswordChange();
     throw new ApiError(response.status, describeError(payload, response), payload);
   }
 
@@ -114,4 +117,25 @@ function redirectToLogin(): void {
   if (globalThis.location?.pathname === '/login') return;
   const next = encodeURIComponent(globalThis.location.pathname + globalThis.location.search);
   globalThis.location.assign(`/login?next=${next}`);
+}
+
+/**
+ * The status alone is not enough: a 403 also means "wrong current password" on
+ * the change-password route, so only the contract's code identifies this one.
+ */
+function isPasswordChangeRequired(payload: unknown): boolean {
+  const parsed = apiErrorSchema.safeParse(payload);
+  return parsed.success && parsed.data.code === 'password_change_required';
+}
+
+/**
+ * Normally unreachable, since the router guard keeps a flagged user on that
+ * screen. It covers the client's copy of the session going stale. A full load
+ * rather than an in-app navigation, like the 401 path: the session is re-read
+ * from /auth/me, which is the server's word on the flag.
+ */
+function redirectToPasswordChange(): void {
+  if (globalThis.location?.pathname === PASSWORD_CHANGE_PATH) return;
+  const next = encodeURIComponent(globalThis.location.pathname + globalThis.location.search);
+  globalThis.location.assign(`${PASSWORD_CHANGE_PATH}?next=${next}`);
 }

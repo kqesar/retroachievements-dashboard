@@ -12,6 +12,7 @@
 export * from './common.ts';
 export * from './credentials.ts';
 export * from './dashboard.ts';
+export * from './errors.ts';
 export * from './games.ts';
 export * from './session.ts';
 export * from './subscriptions.ts';

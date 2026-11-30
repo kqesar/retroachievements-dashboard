@@ -1,5 +1,6 @@
 <script lang="ts">
 import AppShell from '../components/AppShell.svelte';
+import PasswordChangeForm from '../components/PasswordChangeForm.svelte';
 import RaProfileLink from '../components/RaProfileLink.svelte';
 import { ApiError } from '../lib/api/client.ts';
 import {
@@ -12,18 +13,9 @@ import {
 } from '../lib/api/endpoints.ts';
 import { rt, t } from '../lib/i18n/index.svelte.ts';
 import { navigate } from '../lib/router/router.svelte.ts';
-import {
-  currentUser,
-  markCredentialsMissing,
-  markPasswordChanged,
-} from '../lib/stores/session.svelte.ts';
+import { markCredentialsMissing } from '../lib/stores/session.svelte.ts';
 import styles from './Page.module.css';
 
-const MIN_PASSWORD_LENGTH = 12;
-
-let currentPassword = $state('');
-let newPassword = $state('');
-let submitting = $state(false);
 let notice = $state<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
 let sessions = $state<IActiveSession[]>([]);
@@ -108,39 +100,6 @@ async function handleRevokeCredentials(): Promise<void> {
   }
 }
 
-async function handlePasswordChange(event: SubmitEvent): Promise<void> {
-  event.preventDefault();
-  if (submitting) return;
-
-  if (newPassword.length < MIN_PASSWORD_LENGTH) {
-    notice = {
-      kind: 'error',
-      text: t('settings_password_too_short', { min: MIN_PASSWORD_LENGTH }),
-    };
-    return;
-  }
-
-  submitting = true;
-  notice = null;
-
-  try {
-    await authApi.changePassword(currentPassword, newPassword);
-    markPasswordChanged();
-    notice = { kind: 'ok', text: t('settings_password_changed') };
-    currentPassword = '';
-    newPassword = '';
-    await refreshSessions();
-  } catch (error) {
-    const wrongPassword = error instanceof ApiError && error.status === 403;
-    notice = {
-      kind: 'error',
-      text: wrongPassword ? t('settings_password_wrong') : t('generic_error'),
-    };
-  } finally {
-    submitting = false;
-  }
-}
-
 async function handleRevokeOthers(): Promise<void> {
   try {
     await authApi.revokeOtherSessions();
@@ -156,12 +115,6 @@ const hasOtherSessions = $derived(sessions.some((session) => !session.current));
 <AppShell>
   <h1 class={styles.title}>{t('settings_title')}</h1>
 
-  {#if currentUser()?.mustChangePassword}
-    <p class="{styles.notice} {styles.noticeWarning}" role="alert">
-      {t('must_change_password_notice')}
-    </p>
-  {/if}
-
   <section class={styles.section}>
     <h2 class={styles.sectionTitle}>{t('settings_password_section')}</h2>
 
@@ -174,38 +127,7 @@ const hasOtherSessions = $derived(sessions.some((session) => !session.current));
       </p>
     {/if}
 
-    <form onsubmit={handlePasswordChange}>
-      <div class={styles.field}>
-        <label class={styles.label} for="current-password">{t('settings_password_current')}</label>
-        <input
-          id="current-password"
-          class={styles.input}
-          type="password"
-          autocomplete="current-password"
-          required
-          disabled={submitting}
-          bind:value={currentPassword}
-        />
-      </div>
-
-      <div class={styles.field}>
-        <label class={styles.label} for="new-password">{t('settings_password_new')}</label>
-        <input
-          id="new-password"
-          class={styles.input}
-          type="password"
-          autocomplete="new-password"
-          minlength={MIN_PASSWORD_LENGTH}
-          required
-          disabled={submitting}
-          bind:value={newPassword}
-        />
-      </div>
-
-      <button class={styles.button} type="submit" disabled={submitting}>
-        {t('settings_password_submit')}
-      </button>
-    </form>
+    <PasswordChangeForm onchanged={refreshSessions} />
   </section>
 
   <section class={styles.section}>
@@ -226,11 +148,10 @@ const hasOtherSessions = $derived(sessions.some((session) => !session.current));
       </p>
 
       <!--
-        This screen is the one place the onboarding guard lets through
-        (routes.ts), so a user sent here by the forced password change sees
-        "no key registered" with no way to add one. Both non-valid states need
-        the same escape hatch: missing has never had a key, invalid has one
-        RetroAchievements now refuses.
+        The onboarding guard lets this screen through (routes.ts), so a user
+        can land here with no key registered and no other way to add one. Both
+        non-valid states need the same escape hatch: missing has never had a
+        key, invalid has one RetroAchievements now refuses.
       -->
       {#if credentials.status !== 'valid'}
         <button class={styles.button} type="button" onclick={() => navigate('/onboarding')}>

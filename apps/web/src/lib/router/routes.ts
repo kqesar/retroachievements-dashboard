@@ -1,3 +1,4 @@
+import { PASSWORD_CHANGE_PATH } from './guard.ts';
 import type { IRoute } from './router.svelte.ts';
 
 /**
@@ -19,6 +20,14 @@ export const ROUTES: readonly IRoute[] = [
     requiresAuth: true,
     // Reachable *because* credentials are missing, so it must opt out of the
     // guard that sends everyone else here.
+    skipOnboardingGuard: true,
+  },
+  {
+    path: PASSWORD_CHANGE_PATH,
+    load: () => import('../../routes/ChangePassword.svelte'),
+    requiresAuth: true,
+    // The seeded administrator has no RA key yet: onboarding comes after this
+    // screen, never before it.
     skipOnboardingGuard: true,
   },
   {

@@ -103,13 +103,23 @@ export function authRoutes(db: TDatabase): FastifyPluginAsync {
       return reply.code(204).send();
     });
 
-    app.get('/me', { onRequest: [app.requireAuth] }, async (request) => request.user);
+    // `/me` and `/change-password` are the only authenticated routes left open
+    // while a password change is pending: the client needs the first to learn
+    // it is in that state, and the second to leave it.
+    app.get(
+      '/me',
+      { onRequest: [app.requireAuth], config: { allowPendingPasswordChange: true } },
+      async (request) => request.user,
+    );
 
     app.post(
       '/change-password',
       {
         onRequest: [app.requireAuth],
-        config: { rateLimit: { max: 10, timeWindow: '15 minutes' } },
+        config: {
+          allowPendingPasswordChange: true,
+          rateLimit: { max: 10, timeWindow: '15 minutes' },
+        },
       },
       (request, reply) => handleChangePassword(db, request, reply),
     );

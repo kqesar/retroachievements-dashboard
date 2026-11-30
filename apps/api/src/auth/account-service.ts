@@ -26,6 +26,16 @@ export async function changeUserPassword(
   const strengthError = validatePasswordStrength(newPassword);
   if (strengthError) return { ok: false, reason: 'weak_password', message: strengthError };
 
+  // Re-submitting the current password would clear `must_change_password`
+  // while the seeded secret stays valid, defeating the forced change.
+  if (newPassword === currentPassword) {
+    return {
+      ok: false,
+      reason: 'weak_password',
+      message: 'New password must differ from the current one',
+    };
+  }
+
   const row = db
     .prepare('SELECT password_hash AS passwordHash FROM dashboard_users WHERE id = ?')
     .get(userId) as { passwordHash: string } | undefined;

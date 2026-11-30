@@ -49,7 +49,18 @@ export async function logout(): Promise<void> {
   }
 }
 
-/** Called after a successful password change to clear the forced-change flag. */
+/**
+ * True while the API refuses everything but the way out: reading the session,
+ * changing the password and signing out.
+ */
+export function mustChangePassword(): boolean {
+  return authState === 'authenticated' && user?.mustChangePassword === true;
+}
+
+/**
+ * Called after a successful password change. The router reacts to it: the
+ * guard releases the user to where they were heading.
+ */
 export function markPasswordChanged(): void {
   if (user) user = { ...user, mustChangePassword: false };
 }

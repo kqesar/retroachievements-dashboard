@@ -1,7 +1,7 @@
 <script lang="ts">
 import Router from './lib/router/Router.svelte';
 import { ensureDashboardLoaded, resetDashboard } from './lib/stores/dashboard.svelte.ts';
-import { isAuthenticated, sessionState } from './lib/stores/session.svelte.ts';
+import { isAuthenticated, mustChangePassword, sessionState } from './lib/stores/session.svelte.ts';
 
 /*
  * The live stream belongs to the session, not to a screen.
@@ -12,8 +12,16 @@ import { isAuthenticated, sessionState } from './lib/stores/session.svelte.ts';
  * which is what lets the per-game view update as unlocks land, and keeps the
  * catch-up badge current on every route.
  */
+/*
+ * The API refuses the snapshot and the stream until a pending password change
+ * is done, so loading waits for the flag to clear. Derived rather than read in
+ * the effect: a derived only notifies when its value flips, whereas reading the
+ * user directly would tear the stream down on every unrelated session update.
+ */
+const canLoadDashboard = $derived(isAuthenticated() && !mustChangePassword());
+
 $effect(() => {
-  if (!isAuthenticated()) {
+  if (!canLoadDashboard) {
     resetDashboard();
     return;
   }

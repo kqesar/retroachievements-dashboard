@@ -86,10 +86,16 @@ docker compose pull
 docker compose up -d
 ```
 
-Sign in with `ADMIN_LOGIN` and the generated admin password. A password change
-is forced on first login, so that value is single-use. Then enter your
-RetroAchievements username and API key in the onboarding screen — the server
-holds no RA credentials of its own.
+Sign in with `ADMIN_LOGIN` and the generated admin password. Until you replace
+it, the API refuses every call except changing the password, reading the session
+and signing out, so the generated value is single-use: once changed, it no
+longer signs anyone in. The refusal is enforced server-side, not just in the UI;
+see [Forced password change](security.md#forced-password-change). Keep
+`secrets/admin_password` in place all the same: the API reads it at every boot,
+but only uses it to seed an empty database.
+
+Then enter your RetroAchievements username and API key in the onboarding screen
+— the server holds no RA credentials of its own.
 
 ## Day-to-day operation
 

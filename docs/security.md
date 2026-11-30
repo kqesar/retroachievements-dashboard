@@ -52,8 +52,9 @@ Argon2 is unnecessary here: the token is already high-entropy, so there is nothi
 is disabled in development only, where the dev server speaks plain HTTP.
 
 **No public sign-up.** The first administrator is seeded from `ADMIN_LOGIN` / `ADMIN_PASSWORD`
-on an empty database and flagged `must_change_password`, so the environment value is a one-shot
-credential. Every other account is created by an administrator.
+on an empty database, and must replace that password before doing anything else (see
+[Forced password change](#forced-password-change)). Every other account is created by an
+administrator.
 
 **Changing a password revokes every other session**, keeping only the caller's. That is the
 point of changing it after a suspected compromise.
@@ -61,6 +62,41 @@ point of changing it after a suspected compromise.
 **No 2FA yet.** Account security therefore rests entirely on password quality (12 characters
 minimum). The `totp_secret` column already exists, so enabling TOTP later is purely additive
 with no migration.
+
+### Forced password change
+
+The seeded account is flagged `must_change_password`, which makes the environment value a
+one-shot credential. **The API enforces this, not the browser.** While the flag is set,
+`requireAuth` ([`auth/plugin.ts`](../apps/api/src/auth/plugin.ts)) answers every authenticated
+route, the SSE stream included, with:
+
+```json
+403 { "code": "password_change_required", "message": "Password change required" }
+```
+
+Only the way out stays open:
+
+| Route | Why it stays open |
+|---|---|
+| `GET /api/auth/me` | Tells the client it is in this state |
+| `POST /api/auth/change-password` | Leaves it |
+| `POST /api/auth/logout` | Requires no session at all |
+
+**Why server-side.** A flag the UI merely displays protects nothing: whoever holds the seeded
+password (it sits in `secrets/admin_password` on the server) could call the API directly, and the
+"one-shot" value would stay valid forever. Placing the check inside `requireAuth` also makes it
+deny-by-default: a route added later is blocked unless its config sets
+`allowPendingPasswordChange: true`, which only `/me` and `/change-password` do.
+
+The flag is read with the session on every request (the same join, no cache), so it lifts on the
+very next call after the change, on the same session. Submitting the current password as the new
+one is refused, since it would clear the flag and leave the seeded value valid.
+
+The SPA mirrors the rule for usability only. The router confines the user to `/change-password`,
+navigation is hidden, and neither the snapshot nor the stream is opened until the flag clears. Any
+`password_change_required` the client still receives sends it to that screen. The error code is
+declared in `@ra-dashboard/contracts` (`errors.ts`) because the status alone is ambiguous: a 403
+from the change-password route means "wrong current password".
 
 ## Login hardening
 

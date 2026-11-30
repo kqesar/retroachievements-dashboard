@@ -64,6 +64,17 @@ describe('changeUserPassword', () => {
     if (!result.ok) expect(result.reason).toBe('weak_password');
   });
 
+  it('refuses to "change" to the current password, keeping the forced-change flag', async () => {
+    const result = await changeUserPassword(db, userId, ORIGINAL, ORIGINAL);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe('weak_password');
+
+    const { flag } = db
+      .prepare('SELECT must_change_password AS flag FROM dashboard_users WHERE id = ?')
+      .get(userId) as { flag: number };
+    expect(flag).toBe(1);
+  });
+
   it('checks strength before verifying the current password', async () => {
     // A weak new password must be reported as such even when the current
     // password is also wrong, so the user fixes the actionable problem first.
