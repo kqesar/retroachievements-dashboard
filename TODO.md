@@ -11,14 +11,7 @@ blocked, what is still unverified, and what was deliberately deferred.
 
 ## 1. Still blocked
 
-### Push to GitHub
-
-`gh` is now authenticated, but the initial commit has **not** been pushed —
-deliberately held back pending review.
-
-```bash
-git push -u origin main
-```
+Nothing outstanding.
 
 ---
 
@@ -92,7 +85,8 @@ After deploying, the decisive check is to leave a dashboard tab open for **more
 than a minute**.
 
 One operational note: the first `release.yml` run creates the GHCR packages as
-**private**. Either make them public, or keep a `docker login ghcr.io` on the VPS.
+**private**, and making the repository public does not change that. Both are
+switched to public by hand (see "Registry access" in the deployment doc).
 
 ---
 
@@ -149,19 +143,3 @@ Recorded here so nobody re-investigates what is already settled.
   the first of those; the card now names *The Legend of Zelda: A Link to the
   Past*, which the account's owner confirmed is what they were actually playing.
 
----
-
-## 7. Housekeeping
-
-- The leftover `~/package.json` on the development machine does **not** contain
-  what this file previously claimed. It has no `devEngines` block at all — it
-  reads `{"dependencies": {"async": "^3.2.3", "yarn": "^1.22.17"}}` alongside a
-  `~/package-lock.json` and a `~/node_modules/async`, i.e. the residue of a
-  stray `npm install` run in the home directory. So the Corepack-rejects-a-range
-  problem described earlier is not real. The files are still worth removing (an
-  npm lockfile and a `yarn` dependency in `$HOME` are nothing but a trap for
-  future tooling), but that is the user's call, not a repository concern.
-- `~/.config/retroachievements.env` holds a real API key and is mode `644`.
-  `chmod 600` it.
-- The test subscription to `Scott` added while validating the multi-player view
-  can be removed from Settings.

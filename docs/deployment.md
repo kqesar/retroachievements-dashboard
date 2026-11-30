@@ -13,10 +13,19 @@ rather than by a movable tag. Pulling is a separate problem — see below.
 
 ## Registry access
 
-The images inherit the repository's visibility. While the repository is
-private the packages are private too, and their ACL only covers repository
-members. The VPS is not a member of anything, so it pulls anonymously and is
-refused:
+Both packages are **public**, so the VPS pulls anonymously and stores no
+registry credential at all. They only publish what the public source already
+describes, built by a public workflow.
+
+A package linked to a repository inherits its access permissions, **but not its
+visibility**
+([GitHub docs](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)).
+A package is private when first published, and making the repository public
+does not change that. Each package is switched once, by hand, under
+*Package settings → Danger Zone → Change visibility*. The switch is one-way:
+a public package cannot become private again.
+
+If a pull is refused anyway:
 
 ```
 Head "https://ghcr.io/v2/kqesar/ra-dashboard-api/manifests/latest": unauthorized
@@ -25,14 +34,16 @@ Head "https://ghcr.io/v2/kqesar/ra-dashboard-api/manifests/latest": unauthorized
 That message is ambiguous by design: GHCR answers `unauthorized` for a private
 package *and* for one that does not exist, so it never confirms whether a
 package is there. A successful `release.yml` run is what tells you the image
-exists; the error above then means the credential is missing, not the image.
+exists; the error above then means the package is still private.
 
-Give the machine a read-only credential of its own — a **classic** PAT with
-`read:packages` as its only scope, and an expiry set:
+### Running from a fork with private packages
+
+A fork whose packages stay private needs a read-only credential on the machine:
+a **classic** PAT with `read:packages` as its only scope, and an expiry set:
 
 ```bash
 read -rs GHCR_TOKEN          # paste the token; it is not echoed
-echo "$GHCR_TOKEN" | docker login ghcr.io -u kqesar --password-stdin
+echo "$GHCR_TOKEN" | docker login ghcr.io -u <owner> --password-stdin
 unset GHCR_TOKEN
 chmod 600 ~/.docker/config.json
 ```
@@ -46,15 +57,12 @@ that file has the token. The scope is what bounds the damage — `read:packages`
 alone grants no push and no access to source. Rotate it on expiry; a pull
 failure after a rotation lapse looks exactly like the error above.
 
-The alternative is making both packages public, which drops the credential
-entirely. It also publishes the compiled application, so it only makes sense
-once the repository itself is public.
+Making the fork's packages public drops the credential entirely, as here.
 
 ## First install
 
 ```bash
 git clone https://github.com/kqesar/retroachievements-dashboard.git ra-dashboard && cd ra-dashboard
-docker login ghcr.io -u kqesar   # see "Registry access" above
 ./scripts/ra-dashboard.sh install
 ```
 
