@@ -5,8 +5,9 @@ architecture see [architecture.md](./architecture.md).
 
 ## Requirements
 
-Node 24 LTS and pnpm. `.nvmrc` pins the Node line; pnpm comes through Corepack and the exact
-version is pinned by `packageManager` in the root `package.json`.
+Node 26 LTS and pnpm. `.nvmrc` pins the Node line; pnpm comes through Corepack and the exact
+version is pinned by `packageManager` in the root `package.json`. Node 25+ no longer bundles
+Corepack: install it once with `npm install -g corepack && corepack enable`.
 
 Node must be installed **on the host** even if you develop in containers: Husky's git hooks run
 outside Docker.
@@ -37,7 +38,7 @@ and duplicated polling timers behind. A cold restart guarantees a clean slate.
 
 ### No ts-node, no tsx
 
-Node 24 strips TypeScript types natively, so `node --watch src/server.ts` runs `.ts` directly
+Node 26 strips TypeScript types natively, so `node --watch src/server.ts` runs `.ts` directly
 with no transpiler in the loop.
 
 Two consequences to know about:

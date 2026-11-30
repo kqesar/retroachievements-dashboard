@@ -40,7 +40,7 @@ reachable from outside the compose network.
 
 | Layer | Choice | Why |
 |---|---|---|
-| API | Fastify 5 on Node 24 LTS | Small, fast, plugin model fits the auth/route split |
+| API | Fastify 5 on Node 26 LTS | Small, fast, plugin model fits the auth/route split |
 | Database | **`node:sqlite`** | No native compilation, so no python3/make/g++ in the image and no missing prebuild on a Node bump |
 | Real time | SSE | One-directional traffic; reconnect and replay are native |
 | Front | Svelte 5 + Vite, static | No SSR runtime to host; nginx serves files |
@@ -150,7 +150,7 @@ is a more verbose declaration style — constraints are standalone functions
 free to keep using the classic import for its own server-only schemas
 (`config.ts`); only what crosses into the bundle has to be mini.
 
-**Consumed as TypeScript source, with no build step.** Node 24 strips the types
+**Consumed as TypeScript source, with no build step.** Node 26 strips the types
 when the API imports it, Vite compiles it into the bundle for the web app. This
 works because pnpm symlinks the package and its real path sits outside
 `node_modules`, which is the only reason Node agrees to strip it at all. Two

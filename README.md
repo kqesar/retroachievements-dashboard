@@ -3,7 +3,7 @@
 [![CI](https://github.com/kqesar/retroachievements-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/kqesar/retroachievements-dashboard/actions/workflows/ci.yml)
 [![Release](https://github.com/kqesar/retroachievements-dashboard/actions/workflows/release.yml/badge.svg)](https://github.com/kqesar/retroachievements-dashboard/actions/workflows/release.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](./LICENSE)
-![Node 24 LTS](https://img.shields.io/badge/node-24%20LTS-339933?logo=node.js&logoColor=white)
+![Node 26 LTS](https://img.shields.io/badge/node-26%20LTS-339933?logo=node.js&logoColor=white)
 
 A self-hosted, real-time dashboard for a group of [RetroAchievements](https://retroachievements.org)
 players. The server polls every tracked account on its own, pushes each unlock to open browsers
@@ -84,7 +84,7 @@ Details: [architecture](./docs/architecture.md) ·
 
 | Layer | Choice |
 |---|---|
-| API | Node 24 LTS · TypeScript (native type stripping) · Fastify · `node:sqlite` (WAL) |
+| API | Node 26 LTS · TypeScript (native type stripping) · Fastify · `node:sqlite` (WAL) |
 | Web | Svelte 5 (runes) · Vite · CSS Modules · home-grown router and i18n |
 | Contract | Shared Zod schemas (`packages/contracts`) for both sides of the HTTP API |
 | Real time | Server-Sent Events with `Last-Event-ID` replay |
@@ -123,7 +123,8 @@ Threat model: [`docs/security.md`](./docs/security.md). To report a vulnerabilit
 
 ## Development
 
-Requires Node 24 (pinned in `.nvmrc`) and pnpm via Corepack.
+Requires Node 26 (pinned in `.nvmrc`) and pnpm via Corepack, which Node no longer bundles:
+`npm install -g corepack && corepack enable`.
 
 ```bash
 pnpm install

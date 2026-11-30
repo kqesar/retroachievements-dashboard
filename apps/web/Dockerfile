@@ -2,7 +2,9 @@
 
 FROM node:26-alpine AS build
 WORKDIR /app
-RUN corepack enable
+# Node 25+ no longer bundles Corepack, so it is installed explicitly, pinned, and
+# then reads the exact pnpm version from `packageManager` in package.json.
+RUN npm install -g corepack@0.36.0 && corepack enable
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/web/package.json apps/web/

@@ -1,12 +1,14 @@
 # syntax=docker/dockerfile:1
 #
-# Node 24 is the current Active LTS. No native module is compiled here: the
+# Node 26 is the current Active LTS. No native module is compiled here: the
 # database goes through Node's built-in `node:sqlite` and Argon2 ships prebuilt
 # musl binaries, so python3/make/g++ never enter the image.
 
 FROM node:26-alpine AS deps
 WORKDIR /app
-RUN corepack enable
+# Node 25+ no longer bundles Corepack, so it is installed explicitly, pinned, and
+# then reads the exact pnpm version from `packageManager` in package.json.
+RUN npm install -g corepack@0.36.0 && corepack enable
 
 # Manifests first, so a source-only change reuses the install layer.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
@@ -59,5 +61,5 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 WORKDIR /app/apps/api
-# Type stripping is native in Node 24, so the TypeScript sources run directly.
+# Type stripping is native in Node 26, so the TypeScript sources run directly.
 CMD ["node", "src/server.ts"]

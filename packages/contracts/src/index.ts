@@ -6,7 +6,7 @@
  * maintained in parallel — that is precisely the arrangement that let
  * `/auth/login` drop a field the front declared as required.
  *
- * Consumed as TypeScript source: there is no build step. Node 24 strips the
+ * Consumed as TypeScript source: there is no build step. Node 26 strips the
  * types on the API side, Vite compiles them into the bundle on the web side.
  */
 export * from './common.ts';

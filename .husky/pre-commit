@@ -14,7 +14,7 @@ if ! command -v pnpm >/dev/null 2>&1 && command -v corepack >/dev/null 2>&1; the
 fi
 
 if ! command -v pnpm >/dev/null 2>&1; then
-  echo "pre-commit: pnpm not found. Install Node 24 (see .nvmrc) and run 'corepack enable'." >&2
+  echo "pre-commit: pnpm not found. Install Node 26 (see .nvmrc), then run 'npm install -g corepack && corepack enable'." >&2
   exit 1
 fi
 
