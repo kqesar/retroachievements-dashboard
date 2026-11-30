@@ -25,6 +25,12 @@ updates:
     commit-message:
       prefix: 'chore(deps)'
       prefix-development: 'chore(deps-dev)'
+    # TypeScript 7 (native compiler) is not usable yet: svelte-check 4.x refuses to
+    # run on it unless both TypeScript 6 and the native build are installed and the
+    # --tsgo flag is passed. Stay on 6 until svelte-check supports 7 plainly.
+    ignore:
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
     groups:
       # Svelte and TypeScript move as one unit or not at all.
       #
