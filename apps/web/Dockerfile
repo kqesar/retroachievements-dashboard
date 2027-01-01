@@ -26,7 +26,7 @@ RUN pnpm --filter @ra-dashboard/web build
 # Alpine's nginx package carries the brotli module, which the official
 # nginx:alpine image does not. Building on alpine directly is both lighter and
 # the only way to get a real `brotli_static on`.
-FROM alpine:3.24 AS runtime
+FROM alpine:3.25 AS runtime
 RUN apk add --no-cache nginx nginx-mod-http-brotli
 
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
